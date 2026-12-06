@@ -1,0 +1,25 @@
+/* Tokens del prototipo (docs/prototype/index.html). Modo claro por defecto; oscuro con [data-theme="dark"]. */
+:root{
+  --bg:#F3F5FA;--surface:#FFFFFF;--surface-2:#F0F2F8;--surface-3:#E7EAF4;
+  --ink:#0D1020;--ink-2:#2A3047;--muted:#5B637A;--faint:#8A92A8;--line:#E3E7F0;--line-2:#D3D9E6;
+  --accent:#2F5BEA;--accent-2:#6D3BFF;--accent-ink:#FFFFFF;--accent-soft:#E8EDFF;--accent-line:#C7D3FF;
+  --good:#0B7A4A;--good-soft:#DFF5EA;--warn:#955600;--warn-soft:#FFF0D3;--bad:#B42318;--bad-soft:#FDE7E4;
+  --side:#090C18;--side-2:#12172C;--side-ink:#E9ECF7;--side-muted:#8B93AE;
+  --paper:#FFFFFF;--paper-ink:#14161F;--paper-muted:#6B7185;--paper-line:#DDE0EA;
+  --shadow-s:0 1px 2px rgba(13,16,32,.05);
+  --shadow:0 1px 2px rgba(13,16,32,.05),0 8px 24px rgba(13,16,32,.06);
+  --shadow-l:0 24px 70px rgba(8,10,24,.28);
+  --font:"Geist",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --ease:cubic-bezier(.2,.7,.2,1);
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#070914;--surface:#0F1322;--surface-2:#161B2E;--surface-3:#1E2439;
+  --ink:#EDF0F8;--ink-2:#C9CFE2;--muted:#9AA2BA;--faint:#69718B;--line:#232940;--line-2:#303852;
+  --accent:#7B98FF;--accent-2:#A184FF;--accent-ink:#070914;--accent-soft:#1A2350;--accent-line:#2E3C86;
+  --good:#4ADE9A;--good-soft:#0F2B1F;--warn:#F5B94A;--warn-soft:#2E2210;--bad:#FF8A7E;--bad-soft:#351614;
+  --side:#050711;--side-2:#0E1224;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.32);
+  color-scheme:dark;
+}
