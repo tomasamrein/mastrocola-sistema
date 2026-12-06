@@ -17,8 +17,9 @@ Producción: VPS con Caddy + Supabase self-hosted. No usar features exclusivas d
 - Saldo de cliente se calcula del libro; pagos se imputan al más viejo (FIFO).
 - Operaciones críticas (venta, pago, ingreso, ajuste, presupuesto) = RPC transaccionales con bloqueo de filas e idempotencia.
 - Documentos inmutables con snapshot de precio y costo. Numeración correlativa por tipo, formato 0001-00000123.
-- Costos y métricas solo para el rol Dueño (RLS + vistas/RPC, no solo UI). Zona horaria America/Argentina/Buenos_Aires.
-- Auditoría en `audit_log` para precios, límites, ajustes y anulaciones.
+- Un solo negocio y un solo usuario (sin roles ni multi-tenant por ahora). Acceso protegido con login + RLS. Zona horaria America/Argentina/Buenos_Aires.
+- Auditoría en `audit_log` para precios, límites, ajustes, devoluciones y anulaciones.
+- Devoluciones (parciales o totales) sobre un remito: documento propio, reponen stock y bajan la cuenta corriente o salen como reintegro de caja. Nada se borra.
 
 ## Convenciones
 - UI en español rioplatense ("vos"), sin jerga técnica.
@@ -30,7 +31,13 @@ Producción: VPS con Caddy + Supabase self-hosted. No usar features exclusivas d
 ## Etapas (cuotas)
 1. Stock (semanas 1-2): productos, estanterías, lector, alertas, ingreso, conteo, etiquetas, importación Excel.
 2. Clientes y ventas (semanas 3-4): cuentas corrientes, venta con lector, pagos, presupuestos.
-3. Documentación y métricas (semanas 5-6): documentos imprimibles, métricas, caja, ajustes, roles, backups.
+3. Documentación y métricas (semanas 5-6): documentos imprimibles, métricas, caja, ajustes, backups.
 
 ## Comandos
-(completar al armar el proyecto: dev, build, test, db:reset, db:migrate, seed, import)
+- `npm run dev` · `npm run build` · `npm run typecheck` · `npm test` (Vitest).
+- Base de datos, seed e importación: se agregan al armar Supabase.
+
+## Estado y decisiones
+- Plan completo y cambios acordados: `docs/PLAN.md`.
+- Sin Docker en la PC de desarrollo: se trabaja contra un proyecto Supabase de desarrollo en la nube.
+- Prioridad actual: cargar productos y contabilizar el stock actual del depósito.
