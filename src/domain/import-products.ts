@@ -1,0 +1,192 @@
+import { fromCents, parseMoney } from '@/lib/money'
+
+export type Cell = string | number | boolean | Date | null | undefined
+export type ImportField = 'name' | 'price' | 'cost' | 'brand' | 'shelf' | 'ean' | 'internal_ref' | 'stock' | 'min_stock'
+
+export const FIELD_LABELS: Record<ImportField, string> = {
+  name: 'Producto',
+  price: 'Precio de venta',
+  cost: 'Costo',
+  brand: 'Marca',
+  shelf: 'Estantería',
+  ean: 'Código de barras del fabricante',
+  internal_ref: 'Código interno',
+  stock: 'Cantidad que hay',
+  min_stock: 'Stock mínimo',
+}
+export const FIELD_ORDER: ImportField[] = ['name', 'price', 'cost', 'brand', 'shelf', 'ean', 'internal_ref', 'stock', 'min_stock']
+
+export type Mapping = Record<ImportField, number | null>
+
+export interface Issue { level: 'error' | 'warn'; message: string }
+export interface ParsedRow {
+  /** número de fila en la planilla (1 = primera fila) */
+  row: number
+  name: string
+  brand: string | null
+  /** en pesos, o null si no vino */
+  price: number | null
+  cost: number | null
+  shelf: string | null
+  ean: string | null
+  internal_ref: string | null
+  stock: number | null
+  min_stock: number | null
+  issues: Issue[]
+}
+
+export function normHeader(s: Cell): string {
+  return String(s ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
+function fieldForHeader(h: string): ImportField | null {
+  if (!h) return null
+  if (/\b(barra|barras|ean|gtin)\b/.test(h)) return 'ean'
+  if (/\bminimo\b|\bmin\b/.test(h)) return 'min_stock'
+  if (/\bcosto\b|\bcompra\b/.test(h)) return 'cost'
+  if (/\bprecio\b|\bpvp\b|\blista\b|\bimporte\b|\bvalor\b/.test(h)) return 'price'
+  if (/\bmarca\b/.test(h)) return 'brand'
+  if (/\bestanteria\b|\bubicacion\b|\blugar\b/.test(h)) return 'shelf'
+  if (/\bstock\b|\bcantidad\b|\bexistencia\b|\bunidades\b/.test(h)) return 'stock'
+  if (/\bproducto\b|\bnombre\b|\bdescripcion\b|\barticulo\b|\bdetalle\b|\brepuesto\b/.test(h)) return 'name'
+  if (/\bcodigo\b|\bcod\b|\bsku\b|\bref\b|\breferencia\b/.test(h)) return 'internal_ref'
+  return null
+}
+
+const emptyMapping = (): Mapping => ({
+  name: null, price: null, cost: null, brand: null, shelf: null, ean: null, internal_ref: null, stock: null, min_stock: null,
+})
+
+export interface Detection {
+  /** índice de la fila de títulos, o -1 si no se encontró */
+  headerRow: number
+  mapping: Mapping
+  /** true si no se reconocieron títulos y se supuso "1ª columna = producto, 2ª = precio" */
+  guessed: boolean
+}
+
+export function detectColumns(rows: Cell[][]): Detection {
+  for (let r = 0; r < Math.min(rows.length, 10); r++) {
+    const mapping = emptyMapping()
+    ;(rows[r] ?? []).forEach((cell, c) => {
+      const f = fieldForHeader(normHeader(cell))
+      if (f && mapping[f] === null) mapping[f] = c
+    })
+    const found = Object.values(mapping).filter((v) => v !== null).length
+    if (mapping.name !== null && found >= 2) return { headerRow: r, mapping, guessed: false }
+  }
+  const width = Math.max(0, ...rows.slice(0, 10).map((r) => r.length))
+  const mapping = emptyMapping()
+  if (width >= 1) mapping.name = 0
+  if (width >= 2) mapping.price = 1
+  return { headerRow: -1, mapping, guessed: true }
+}
+
+function text(cell: Cell): string {
+  if (cell === null || cell === undefined) return ''
+  if (cell instanceof Date) return ''
+  return String(cell).trim()
+}
+
+function intCell(cell: Cell, label: string, issues: Issue[]): number | null {
+  const s = text(cell)
+  if (s === '') return null
+  const n = Number(s.replace(',', '.'))
+  if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n)) {
+    issues.push({ level: 'error', message: `${label} inválido: "${s}"` })
+    return null
+  }
+  return n
+}
+
+function moneyCell(cell: Cell, label: string, issues: Issue[]): number | null {
+  if (cell === null || cell === undefined || text(cell) === '') return null
+  const cents = parseMoney(typeof cell === 'number' ? cell : text(cell))
+  if (cents === null || cents < 0) {
+    issues.push({ level: 'error', message: `${label} inválido: "${text(cell)}"` })
+    return null
+  }
+  return fromCents(cents)
+}
+
+export function rowKey(name: string, brand: string | null): string {
+  return `${normHeader(name)}|${normHeader(brand ?? '')}`
+}
+
+export function buildRows(rows: Cell[][], headerRow: number, mapping: Mapping): ParsedRow[] {
+  const out: ParsedRow[] = []
+  const seen = new Map<string, number>()
+  for (let i = headerRow + 1; i < rows.length; i++) {
+    const r = rows[i] ?? []
+    if (r.every((c) => text(c) === '')) continue
+    const at = (f: ImportField): Cell => (mapping[f] === null ? null : r[mapping[f]!])
+    const issues: Issue[] = []
+    const name = text(at('name')).replace(/\s+/g, ' ')
+    const brand = text(at('brand')) || null
+    if (!name) issues.push({ level: 'error', message: 'Falta el nombre del producto' })
+
+    const price = moneyCell(at('price'), 'Precio', issues)
+    const cost = moneyCell(at('cost'), 'Costo', issues)
+    if (mapping.price !== null && price === null && !issues.some((x) => x.message.startsWith('Precio'))) {
+      issues.push({ level: 'warn', message: 'Sin precio: queda en $ 0' })
+    }
+
+    const shelfRaw = text(at('shelf')).toUpperCase()
+    const shelf = shelfRaw || null
+    if (shelf && !/^[A-Z]-\d{1,3}$/.test(shelf)) {
+      issues.push({ level: 'error', message: `Estantería inválida: "${shelfRaw}" (ejemplo: A-1)` })
+    }
+
+    const stock = intCell(at('stock'), 'Cantidad', issues)
+    const min_stock = intCell(at('min_stock'), 'Stock mínimo', issues)
+
+    if (name) {
+      const key = rowKey(name, brand)
+      const first = seen.get(key)
+      if (first !== undefined) issues.push({ level: 'warn', message: `Repetido en la planilla (igual a la fila ${first}): se unifica` })
+      else seen.set(key, i + 1)
+    }
+
+    out.push({
+      row: i + 1,
+      name,
+      brand,
+      price,
+      cost,
+      shelf,
+      ean: text(at('ean')) || null,
+      internal_ref: text(at('internal_ref')) || null,
+      stock,
+      min_stock,
+      issues,
+    })
+  }
+  return out
+}
+
+export const hasError = (r: ParsedRow) => r.issues.some((i) => i.level === 'error')
+
+export function summarize(rows: ParsedRow[]) {
+  const errors = rows.filter(hasError).length
+  const warnings = rows.filter((r) => !hasError(r) && r.issues.length > 0).length
+  return { total: rows.length, ok: rows.length - errors, errors, warnings }
+}
+
+/** Filas listas para mandar a la base (sin las que tienen error), en tandas. */
+export function toPayload(rows: ParsedRow[]) {
+  return rows.filter((r) => !hasError(r)).map((r) => ({
+    row: r.row, name: r.name, brand: r.brand, price: r.price, cost: r.cost, shelf: r.shelf,
+    ean: r.ean, internal_ref: r.internal_ref, stock: r.stock, min_stock: r.min_stock,
+  }))
+}
+
+export function chunk<T>(items: readonly T[], size: number): T[][] {
+  const out: T[][] = []
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size))
+  return out
+}
