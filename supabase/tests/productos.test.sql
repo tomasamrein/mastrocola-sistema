@@ -1,0 +1,135 @@
+-- Tests de productos y stock. Se ejecutan en el proyecto de desarrollo (SQL editor o conector).
+-- Todo corre dentro de un bloque que termina con una excepción: se deshace todo y no deja datos.
+-- Resultado esperado: error "TESTS_OK: ..." (es el éxito). Cualquier otro mensaje es una falla.
+do $test$
+declare
+  r jsonb;
+  v_id uuid;
+  v_id2 uuid;
+  n integer;
+  t text;
+  k uuid;
+begin
+  -- 1. alta de producto: código REP-xxxx, stock 0 y "sin contar"
+  r := upsert_product(null, '{"name":"Bujía NGK BKR6E","brand":"NGK","price":5400,"cost":3100,"shelf":"C-1"}');
+  v_id := (r->>'id')::uuid;
+  assert r->>'code' ~ '^REP-[0-9]{4,}$', 'el código debe tener formato REP-0001: ' || (r->>'code');
+  assert (r->>'stock')::int = 0, 'el stock inicial es 0';
+  assert (r->>'counted_at') is null, 'el producto nuevo está sin contar';
+
+  -- 2. búsqueda: sin tildes, por código, por varias palabras, por estantería
+  select count(*) into n from search_products('bujia'); assert n = 1, 'busca sin tildes';
+  select count(*) into n from search_products('BUJÍA ngk c-1'); assert n = 1, 'busca varias palabras';
+  select count(*) into n from search_products(r->>'code') where exact; assert n = 1, 'código exacto marcado como exact';
+  select count(*) into n from search_products(lower(r->>'code')) ; assert n = 1, 'busca el código en minúsculas';
+  select count(*) into n from search_products('zzzz'); assert n = 0, 'sin resultados';
+  select count(*) into n from search_products('', 'uncounted'); assert n >= 1, 'filtra sin contar';
+
+  -- 3. duplicado por nombre y marca
+  begin
+    perform upsert_product(null, '{"name":"  bujia   ngk bkr6e ","brand":"ngk","price":1}');
+    raise exception 'debió fallar por duplicado';
+  exception when unique_violation then null; end;
+
+  -- 4. el stock no se edita directo
+  begin
+    update products set stock = 5 where id = v_id;
+    raise exception 'debió fallar la edición directa del stock';
+  exception when others then
+    assert sqlerrm like 'El stock no se edita directo%', 'mensaje de stock directo: ' || sqlerrm;
+  end;
+
+  -- 5. ajuste: fija 10, queda contado y el libro cuadra
+  k := gen_random_uuid();
+  r := adjust_stock(k, jsonb_build_array(jsonb_build_object('product_id', v_id, 'new_qty', 10)), 'Conteo inicial');
+  assert (r->>'changed')::int = 1, 'un producto cambió';
+  assert (select stock from products where id = v_id) = 10, 'stock 10';
+  assert (select counted_at from products where id = v_id) is not null, 'quedó contado';
+  assert (select count(*) from verify_stock()) = 0, 'el libro cuadra con el stock';
+
+  -- 6. idempotencia: repetir la misma clave no duplica nada
+  r := adjust_stock(k, jsonb_build_array(jsonb_build_object('product_id', v_id, 'new_qty', 10)), 'Conteo inicial');
+  assert (r->>'changed')::int = 1, 'devuelve el resultado guardado';
+  assert (select count(*) from stock_movements where product_id = v_id) = 1, 'un solo movimiento';
+  assert (select stock from products where id = v_id) = 10, 'stock sigue en 10';
+
+  -- 7. estados: ok → bajo → sin stock
+  perform upsert_product(v_id, '{"min_stock":5}');
+  select count(*) into n from search_products('', 'ok') where id = v_id; assert n = 1, 'estado ok';
+  perform adjust_stock(gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_id', v_id, 'new_qty', 3)), 'Rotura');
+  select count(*) into n from search_products('', 'low') where id = v_id; assert n = 1, 'estado stock bajo';
+  select count(*) into n from search_products('', 'alert') where id = v_id; assert n = 1, 'alerta incluye bajo';
+  perform adjust_stock(gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_id', v_id, 'new_qty', 0)), 'Faltante');
+  select count(*) into n from search_products('', 'out') where id = v_id; assert n = 1, 'estado sin stock';
+  assert (select count(*) from stock_movements where product_id = v_id) = 3, 'tres movimientos';
+  assert (select sum(qty) from stock_movements where product_id = v_id) = 0, 'el libro suma 0';
+
+  -- 8. cantidades inválidas
+  begin
+    perform adjust_stock(gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_id', v_id, 'new_qty', -1)), 'x');
+    raise exception 'debió fallar con cantidad negativa';
+  exception when others then
+    assert sqlerrm like '%tiene que ser un entero desde 0', 'mensaje cantidad inválida: ' || sqlerrm;
+  end;
+  begin
+    perform adjust_stock(gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_id', v_id, 'new_qty', 1.5)), 'x');
+    raise exception 'debió fallar con cantidad decimal';
+  exception when others then
+    assert sqlerrm like '%tiene que ser un entero desde 0', 'mensaje cantidad decimal: ' || sqlerrm;
+  end;
+
+  -- 9. contar sin diferencia igual marca como contado (no genera movimiento)
+  r := upsert_product(null, '{"name":"Filtro sin movimientos","price":1000}');
+  v_id2 := (r->>'id')::uuid;
+  r := adjust_stock(gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_id', v_id2, 'new_qty', 0)), 'Conteo');
+  assert (r->>'unchanged')::int = 1, 'sin diferencia';
+  assert (select counted_at from products where id = v_id2) is not null, 'contado sin movimiento';
+  assert (select count(*) from stock_movements where product_id = v_id2) = 0, 'sin movimientos';
+
+  -- 10. importación
+  r := import_products(gen_random_uuid(), '[
+    {"row":2,"name":"Filtro de aceite Palio","price":8900},
+    {"row":3,"name":"Filtro de AIRE Gol","brand":"Fram","price":"11800"},
+    {"row":4,"name":"Amortiguador Gol","price":69500,"shelf":"Z-9"},
+    {"row":5,"name":"","price":100},
+    {"row":6,"name":"filtro  de aceite PALIO","price":9500},
+    {"row":7,"name":"Pastillas Clio","price":25600,"stock":4,"shelf":"B-1"}
+  ]'::jsonb);
+  assert (r->>'created')::int = 3, 'creó 3: ' || r::text;
+  assert (r->>'updated')::int = 1, 'actualizó 1 (precio): ' || r::text;
+  assert jsonb_array_length(r->'errors') = 2, 'dos errores (estantería y nombre): ' || r::text;
+  assert (select price from products where name = 'Filtro de aceite Palio') = 9500, 'precio actualizado';
+  assert (select stock from products where name = 'Pastillas Clio') = 4, 'stock inicial cargado';
+  assert (select counted_at from products where name = 'Pastillas Clio') is not null, 'con stock inicial queda contado';
+  assert (select counted_at from products where name = 'Filtro de aceite Palio') is null, 'sin stock queda sin contar';
+
+  -- 10b. repetir con otra clave no duplica
+  r := import_products(gen_random_uuid(), '[
+    {"row":3,"name":"Filtro de AIRE Gol","brand":"Fram","price":11800},
+    {"row":7,"name":"Pastillas Clio","price":25600,"stock":4,"shelf":"B-1"}
+  ]'::jsonb);
+  assert (r->>'created')::int = 0 and (r->>'unchanged')::int = 2, 'repetible: ' || r::text;
+  assert (select count(*) from products where norm_text(name) = 'pastillas clio') = 1, 'sin duplicados';
+  r := import_products(gen_random_uuid(), '[{"row":2,"name":"Filtro de aceite Palio","price":1}]'::jsonb, false);
+  assert (r->>'unchanged')::int = 1, 'sin actualizar precios: ' || r::text;
+  assert (select price from products where name = 'Filtro de aceite Palio') = 9500, 'el precio no cambió';
+
+  -- 11. auditoría de precio y de stock
+  assert exists (select 1 from audit_log where action = 'price_change' and (after->>'price')::numeric = 9500), 'auditó el cambio de precio';
+  assert exists (select 1 from audit_log where action = 'stock_adjust' and record_id = v_id::text), 'auditó el ajuste de stock';
+
+  -- 12. el libro no se modifica ni se borra
+  begin
+    delete from stock_movements where product_id = v_id;
+    raise exception 'debió fallar el borrado';
+  exception when restrict_violation then null; end;
+
+  -- 13. resumen
+  select count(*) into n from stock_summary() where total >= 5 and uncounted >= 2; assert n = 1, 'resumen';
+
+  -- 14. el stock siempre se puede reconstruir
+  assert (select count(*) from verify_stock()) = 0, 'verify_stock sin diferencias';
+
+  raise exception 'TESTS_OK: todo en orden (se deshace la transacción)';
+end
+$test$;
