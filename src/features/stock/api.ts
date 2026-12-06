@@ -146,3 +146,19 @@ export async function adjustStock(key: string, items: { product_id: string; new_
 export async function importProducts(key: string, rows: unknown[], updatePrices: boolean): Promise<ImportResult> {
   return unwrap(await supabase.rpc('import_products', { p_key: key, p_rows: rows as never, p_update_prices: updatePrices })) as ImportResult
 }
+
+export interface ReceiveResult {
+  number: string
+  products: number
+  units: number
+  items: { product_id: string; code: string; name: string; before: number; after: number }[]
+}
+
+export async function receiveGoods(key: string, items: { product_id: string; qty: number }[], note: string): Promise<ReceiveResult> {
+  return unwrap(await supabase.rpc('receive_goods', { p_key: key, p_items: items, p_note: note || null })) as ReceiveResult
+}
+
+/** Asocia el código de barras del envase (el que se escanea) a un producto. */
+export async function linkBarcode(productId: string, ean: string): Promise<void> {
+  unwrap(await supabase.rpc('upsert_product', { p_id: productId, p_data: { ean } }))
+}

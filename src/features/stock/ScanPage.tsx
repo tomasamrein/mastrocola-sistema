@@ -1,0 +1,183 @@
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { normalizeScan } from '@/domain/scan'
+import { friendlyError } from '@/lib/errors'
+import { newKey } from '@/lib/idempotency'
+import { beep } from '@/lib/sound'
+import { Icon } from '@/ui/icons'
+import { useToast } from '@/ui/Toast'
+import { adjustStock, linkBarcode, receiveGoods, searchProducts, type ProductRow } from './api'
+import { useRefreshStock } from './hooks'
+import { PickProductModal } from './PickProductModal'
+
+type Mode = 'count' | 'receive'
+interface Line { id: string; code: string; name: string; shelf: string | null; before: number; counted: boolean; qty: number }
+
+const COPY = {
+  count: {
+    lead: 'Escaneá cada repuesto: cada lectura suma 1 unidad al conteo. Si el código es nuevo, te pedimos elegir el producto y queda vinculado. Al terminar, guardá.',
+    placeholder: 'Escaneá el repuesto (o escribí el código REP-0001) y tocá Enter',
+    save: 'Guardar conteo',
+    empty: 'Escaneá el primer repuesto para empezar.',
+    headQty: 'Contado',
+    note: 'Lo que no escanees queda como estaba.',
+  },
+  receive: {
+    lead: 'Escaneá cada repuesto que entra: cada lectura suma 1 unidad. Podés seguir escaneando de corrido. Al terminar, confirmá el ingreso y el stock se actualiza de una vez.',
+    placeholder: 'Escaneá el repuesto que entra y tocá Enter',
+    save: 'Confirmar ingreso',
+    empty: 'Escaneá el primer repuesto que llegó.',
+    headQty: 'Entra',
+    note: 'El stock se suma recién al confirmar.',
+  },
+} as const
+
+/** Un código con solo números y 6 o más dígitos es de un envase (EAN/UPC): se puede vincular a un producto. */
+const isBarcode = (s: string) => /^\d{6,}$/.test(s)
+
+export function ScanPage({ mode }: { mode: Mode }) {
+  const c = COPY[mode]
+  const navigate = useNavigate()
+  const toast = useToast()
+  const refresh = useRefreshStock()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const pickerOpen = useRef(false)
+  const [q, setQ] = useState('')
+  const [note, setNote] = useState('')
+  const [lines, setLines] = useState<Line[]>([])
+  const [flash, setFlash] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [key, setKey] = useState(newKey)
+  const [pick, setPick] = useState<null | { barcode: string | null; query: string }>(null)
+
+  const focus = () => inputRef.current?.focus()
+  useEffect(focus, [])
+  useEffect(() => { pickerOpen.current = !!pick; if (!pick) setTimeout(focus, 50) }, [pick])
+
+  function addLine(p: ProductRow) {
+    beep()
+    setFlash(p.id)
+    setTimeout(() => setFlash(null), 900)
+    setLines((ls) =>
+      ls.some((l) => l.id === p.id)
+        ? ls.map((l) => (l.id === p.id ? { ...l, qty: l.qty + 1 } : l))
+        : [{ id: p.id, code: p.code, name: p.name, shelf: p.shelf, before: p.stock, counted: p.counted, qty: 1 }, ...ls])
+  }
+
+  async function onScan() {
+    const code = normalizeScan(q)
+    if (!code) return
+    setQ('')
+    try {
+      const r = await searchProducts({ q: code, status: 'all', shelf: '', sort: 'name', dir: 'asc' }, 0, 8)
+      const hit = r.rows.find((x) => x.exact) ?? (!isBarcode(code) && r.rows.length === 1 ? r.rows[0] : undefined)
+      if (hit) return addLine(hit)
+      if (isBarcode(code)) return setPick({ barcode: code, query: '' })
+      if (/^REP-\d+$/i.test(code)) return toast(`No existe el producto ${code}`, 'warn')
+      setPick({ barcode: null, query: code })
+    } catch (e) {
+      toast(friendlyError(e), 'bad')
+    } finally {
+      focus()
+    }
+  }
+
+  async function onPicked(p: ProductRow) {
+    const barcode = pick?.barcode
+    try {
+      if (barcode) {
+        await linkBarcode(p.id, barcode)
+        toast(`Código vinculado a ${p.name}`)
+        refresh()
+      }
+      setPick(null)
+      addLine({ ...p, ean: barcode ?? p.ean })
+    } catch (e) {
+      toast(friendlyError(e), 'bad')
+    }
+  }
+
+  async function save() {
+    if (!lines.length) return
+    if (mode === 'receive' && lines.some((l) => l.qty < 1)) return toast('Hay productos con cantidad 0: ponéles una cantidad o quitalos', 'warn')
+    setBusy(true)
+    try {
+      if (mode === 'count') {
+        const r = await adjustStock(key, lines.map((l) => ({ product_id: l.id, new_qty: l.qty })), 'Conteo inicial')
+        toast(`Conteo guardado: ${lines.length} productos (${r.changed} con diferencia)`)
+      } else {
+        const r = await receiveGoods(key, lines.map((l) => ({ product_id: l.id, qty: l.qty })), note.trim())
+        toast(`Ingreso ${r.number} confirmado: ${r.units} unidades de ${r.products} productos`)
+      }
+      setLines([])
+      setNote('')
+      setKey(newKey())
+      refresh()
+    } catch (e) {
+      toast(friendlyError(e), 'bad')
+    } finally {
+      setBusy(false)
+      focus()
+    }
+  }
+
+  const units = lines.reduce((n, l) => n + l.qty, 0)
+
+  return (
+    <div className="page in">
+      <p className="lead">{c.lead}</p>
+      <div className="card">
+        <div className="row" style={{ marginBottom: 14 }}>
+          <div className="sfield" style={{ flex: 1, minWidth: 230 }}>
+            <Icon name="scan" />
+            <input ref={inputRef} className="input" value={q} onChange={(e) => setQ(e.target.value)}
+              onBlur={() => setTimeout(() => { if (!pickerOpen.current && (!document.activeElement || document.activeElement === document.body)) focus() }, 50)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void onScan() } }}
+              placeholder={c.placeholder} autoComplete="off" aria-label="Código a escanear" />
+          </div>
+          <button className="btn" onClick={() => navigate('/stock')}>Volver a Stock</button>
+          <button className="btn primary" disabled={!lines.length || busy} onClick={() => void save()}>{busy ? 'Guardando…' : `${c.save} (${lines.length})`}</button>
+        </div>
+        {mode === 'receive' && (
+          <input className="input" style={{ marginBottom: 14 }} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Proveedor o número de remito (opcional)" aria-label="Proveedor o remito" />
+        )}
+
+        {lines.length === 0 ? (
+          <div className="empty"><b>{mode === 'count' ? 'Todavía no contaste nada' : 'Todavía no escaneaste nada'}</b>{c.empty}</div>
+        ) : (
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead><tr><th>Producto</th><th>Lugar</th><th className="r">Hay ahora</th><th className="r">{c.headQty}</th><th /></tr></thead>
+              <tbody>
+                {lines.map((l) => (
+                  <tr key={l.id} style={flash === l.id ? { background: 'var(--accent-soft)' } : undefined}>
+                    <td>
+                      <span className="pname">{l.name}</span><span className="psub">{l.code}</span>
+                      {mode === 'receive' && !l.counted && <span className="badge b-mute" style={{ marginTop: 4 }}>Sin contar todavía</span>}
+                    </td>
+                    <td>{l.shelf ? <span className="tag">{l.shelf}</span> : <span className="muted">—</span>}</td>
+                    <td className="r num muted">{l.counted ? l.before : 'sin contar'}</td>
+                    <td className="r">
+                      <input className="input num" type="number" min={0} style={{ width: 90, textAlign: 'right' }} value={l.qty} aria-label={`Cantidad de ${l.name}`}
+                        onChange={(e) => { const n = Math.max(0, Math.floor(Number(e.target.value) || 0)); setLines((ls) => ls.map((x) => (x.id === l.id ? { ...x, qty: n } : x))) }} />
+                    </td>
+                    <td className="r">
+                      <button className="btn sm" onClick={() => setLines((ls) => ls.map((x) => (x.id === l.id ? { ...x, qty: Math.max(0, x.qty - 1) } : x)))} aria-label="Restar uno">−</button>{' '}
+                      <button className="btn sm" onClick={() => setLines((ls) => ls.filter((x) => x.id !== l.id))} aria-label="Quitar de la lista">Quitar</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>{lines.length} productos · {units.toLocaleString('es-AR')} unidades. {c.note}</p>
+      </div>
+
+      <PickProductModal open={!!pick} onClose={() => setPick(null)} onPick={(p) => void onPicked(p)} barcode={pick?.barcode ?? null} initialQuery={pick?.query ?? ''} />
+    </div>
+  )
+}
+
+export const CountPage = () => <ScanPage mode="count" />
+export const ReceivePage = () => <ScanPage mode="receive" />

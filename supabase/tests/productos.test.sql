@@ -133,3 +133,22 @@ begin
   raise exception 'TESTS_OK: todo en orden (se deshace la transacción)';
 end
 $test$;
+
+-- ---------------------------------------------------------------- ingreso de mercadería (migración 5)
+do $test$
+declare r jsonb; v uuid; k uuid := gen_random_uuid();
+begin
+  v := (upsert_product(null, '{"name":"Producto ingreso","price":100}'::jsonb)->>'id')::uuid;
+  perform adjust_stock(gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_id', v, 'new_qty', 4)), 'Conteo inicial');
+  r := receive_goods(k, jsonb_build_array(jsonb_build_object('product_id', v, 'qty', 6)), 'Proveedor X');
+  assert (select stock from products where id = v) = 10, 'sumó 6 al stock';
+  assert r->>'number' ~ '^[0-9]{4}-[0-9]{8}$', 'numeración: ' || (r->>'number');
+  r := receive_goods(k, jsonb_build_array(jsonb_build_object('product_id', v, 'qty', 6)), 'Proveedor X');
+  assert (select stock from products where id = v) = 10, 'idempotente';
+  begin
+    perform receive_goods(gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_id', v, 'qty', 0)));
+    raise exception 'debió fallar con cantidad 0';
+  exception when others then assert sqlerrm like '%entero mayor a 0', sqlerrm; end;
+  assert (select count(*) from verify_stock()) = 0, 'el libro cuadra';
+  raise exception 'TESTS_OK: ingreso';
+end $test$;

@@ -5,7 +5,7 @@ import { AuthProvider, useAuth } from '@/features/auth/AuthProvider'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { HomePage } from '@/features/home/HomePage'
 import { PlaceholderPage } from '@/features/home/PlaceholderPage'
-import { CountPage } from '@/features/stock/CountPage'
+import { CountPage, ReceivePage } from '@/features/stock/ScanPage'
 import { StockPage } from '@/features/stock/StockPage'
 import { PrintProvider } from '@/ui/Print'
 import { ThemeProvider } from '@/ui/Theme'
@@ -23,6 +23,7 @@ function Gate() {
         <Route index element={<HomePage />} />
         <Route path="stock" element={<StockPage />} />
         <Route path="stock/conteo" element={<CountPage />} />
+        <Route path="stock/ingreso" element={<ReceivePage />} />
         <Route path="venta" element={<PlaceholderPage icon="venta" title="Nueva venta" stage="Etapa 2" text="Acá vas a escanear los repuestos, elegir el taller y emitir el remito. Llega en la próxima etapa." />} />
         <Route path="deposito" element={<PlaceholderPage icon="deposito" title="Depósito" stage="Etapa 1 · próximamente" text="El mapa de estanterías con conteo y movimiento de repuestos." />} />
         <Route path="clientes" element={<PlaceholderPage icon="clientes" title="Clientes" stage="Etapa 2" text="Talleres, cuenta corriente y límites de crédito." />} />

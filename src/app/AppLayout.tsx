@@ -25,6 +25,7 @@ const ALL = GROUPS.flatMap((g) => g.items)
 
 function titleFor(path: string): string {
   if (path.startsWith('/stock/conteo')) return 'Contar stock'
+  if (path.startsWith('/stock/ingreso')) return 'Ingreso de mercadería'
   const hit = ALL.find((i) => (i.to === '/' ? path === '/' : path.startsWith(i.to)))
   return hit?.label ?? 'Sistema Mastrocola'
 }

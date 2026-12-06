@@ -128,6 +128,7 @@ export function StockPage() {
           </div>
           <span className="sp" />
           <button className="btn sm" onClick={() => navigate('/stock/conteo')}><Icon name="scan" />Contar stock</button>
+          <button className="btn sm" onClick={() => navigate('/stock/ingreso')}><Icon name="plus" />Ingreso masivo</button>
           <button className="btn sm" onClick={() => setModal('etiquetas')} disabled={!total}><Icon name="tag" />Etiquetas{selected.size ? ` (${selected.size})` : ''}</button>
         </div>
 
