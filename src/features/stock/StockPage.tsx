@@ -1,0 +1,189 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
+import { normalizeScan } from '@/domain/scan'
+import { friendlyError } from '@/lib/errors'
+import { formatMoney, marginPct, toCents } from '@/lib/money'
+import { beep } from '@/lib/sound'
+import { useDebounced } from '@/lib/useDebounced'
+import { Icon } from '@/ui/icons'
+import { useToast } from '@/ui/Toast'
+import { searchProducts, type ProductRow, type SortKey, type StatusFilter, type StockFilters } from './api'
+import { ImportModal } from './ImportModal'
+import { LabelsModal } from './LabelsModal'
+import { NewProductModal, ProductModal } from './ProductModal'
+import { useProducts, useShelves, useSummary } from './hooks'
+import { StatusBadge } from './status'
+
+const VALID_STATUS: StatusFilter[] = ['all', 'uncounted', 'out', 'low', 'alert', 'ok']
+
+export function StockPage() {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const [params, setParams] = useSearchParams()
+  const searchRef = useRef<HTMLInputElement>(null)
+
+  const [q, setQ] = useState('')
+  const [status, setStatus] = useState<StatusFilter>(() => {
+    const s = params.get('estado') as StatusFilter | null
+    return s && VALID_STATUS.includes(s) ? s : 'all'
+  })
+  const [shelf, setShelf] = useState('')
+  const [sort, setSort] = useState<SortKey>('name')
+  const [dir, setDir] = useState<'asc' | 'desc'>('asc')
+  const [selected, setSelected] = useState<Map<string, ProductRow>>(new Map())
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [modal, setModal] = useState<null | 'nuevo' | 'importar' | 'etiquetas'>(null)
+
+  const dq = useDebounced(q, 200)
+  const filters = useMemo<StockFilters>(() => ({ q: normalizeScan(dq), status, shelf, sort, dir }), [dq, status, shelf, sort, dir])
+  const { data, isLoading, error, fetchNextPage, hasNextPage, isFetchingNextPage } = useProducts(filters)
+  const { data: summary } = useSummary()
+  const { data: shelves = [] } = useShelves()
+
+  const rows = useMemo(() => data?.pages.flatMap((p) => p.rows) ?? [], [data])
+  const total = data?.pages[0]?.total ?? 0
+
+  // Acciones que llegan por la dirección (desde Inicio) y atajos de búsqueda.
+  useEffect(() => {
+    const a = params.get('accion')
+    if (a === 'importar' || a === 'nuevo') setModal(a)
+    if (params.get('buscar')) searchRef.current?.focus()
+    if (params.has('accion') || params.has('buscar') || params.has('estado')) setParams({}, { replace: true })
+  }, [params, setParams])
+  useEffect(() => { if (!params.get('accion')) searchRef.current?.focus() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Carga automática al llegar al final de la lista.
+  const sentinel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el) return
+    const io = new IntersectionObserver((es) => {
+      if (es[0]?.isIntersecting && hasNextPage && !isFetchingNextPage) void fetchNextPage()
+    }, { rootMargin: '400px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+
+  // Enter en el buscador: con un código escaneado abre el producto.
+  async function onEnter() {
+    const code = normalizeScan(q)
+    if (!code) return
+    try {
+      const r = await searchProducts({ q: code, status: 'all', shelf: '', sort: 'name', dir: 'asc' }, 0, 5)
+      const hit = r.rows.find((x) => x.exact) ?? (r.rows.length === 1 ? r.rows[0] : undefined)
+      if (hit) { beep(); setOpenId(hit.id); setQ('') }
+      else if (!r.rows.length) toast(`No encontramos “${code}”`, 'warn')
+    } catch (e) {
+      toast(friendlyError(e), 'bad')
+    }
+  }
+
+  const setSortKey = (k: SortKey) => {
+    if (sort === k) setDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    else { setSort(k); setDir('asc') }
+  }
+  const toggle = (p: ProductRow, on: boolean) =>
+    setSelected((m) => { const n = new Map(m); if (on) n.set(p.id, p); else n.delete(p.id); return n })
+  const allSelected = rows.length > 0 && rows.every((p) => selected.has(p.id))
+
+  const th = (k: SortKey, label: string, cls = '') => (
+    <th className={`sortable ${cls}`} aria-sort={sort === k ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" onClick={() => setSortKey(k)} style={{ all: 'unset', cursor: 'pointer' }}>
+        {label}{sort === k && <span className="ar">{dir === 'asc' ? '↑' : '↓'}</span>}
+      </button>
+    </th>
+  )
+
+  const chips: [StatusFilter, string, number | undefined][] = [
+    ['all', 'Todos', summary?.total],
+    ['uncounted', 'Sin contar', summary?.uncounted],
+    ['low', 'Stock bajo', summary?.low_count],
+    ['out', 'Sin stock', summary?.out_count],
+  ]
+
+  return (
+    <div className="page in">
+      <p className="lead">Todo lo que hay en el depósito, con su código de barras y su lugar. Escribí o escaneá para encontrar un repuesto.</p>
+      <div className="card">
+        <div className="row" style={{ marginBottom: 14 }}>
+          <div className="sfield" style={{ flex: 1, minWidth: 230 }}>
+            <Icon name="search" />
+            <input ref={searchRef} className="input" value={q} onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void onEnter() } }}
+              placeholder="Buscar por nombre, marca, código de barras o estantería" autoComplete="off" aria-label="Buscar repuesto" />
+          </div>
+          <select className="input" style={{ width: 'auto' }} value={shelf} onChange={(e) => setShelf(e.target.value)} aria-label="Filtrar por estantería">
+            <option value="">Todas las estanterías</option>
+            <option value="-">Sin ubicación</option>
+            {shelves.map((s) => <option key={s.code} value={s.code}>{s.code} · {s.name}</option>)}
+          </select>
+          <button className="btn" onClick={() => setModal('importar')}><Icon name="upload" />Importar Excel</button>
+          <button className="btn primary" onClick={() => setModal('nuevo')}><Icon name="plus" />Nuevo producto</button>
+        </div>
+        <div className="row" style={{ marginBottom: 8 }}>
+          <div className="chips">
+            {chips.map(([k, l, n]) => (
+              <button key={k} className="chip" aria-pressed={status === k} onClick={() => setStatus(k)}>{l}<span className="n">{n ?? '…'}</span></button>
+            ))}
+          </div>
+          <span className="sp" />
+          <button className="btn sm" onClick={() => navigate('/stock/conteo')}><Icon name="scan" />Contar stock</button>
+          <button className="btn sm" onClick={() => setModal('etiquetas')} disabled={!total}><Icon name="tag" />Etiquetas{selected.size ? ` (${selected.size})` : ''}</button>
+        </div>
+
+        {error && <div className="callout bad" style={{ margin: '10px 0' }}><Icon name="alert" /><div>{friendlyError(error)}</div></div>}
+
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th style={{ width: 34 }}>
+                  <input type="checkbox" aria-label="Seleccionar los que se ven" checked={allSelected}
+                    onChange={(e) => setSelected((m) => { const n = new Map(m); rows.forEach((p) => (e.target.checked ? n.set(p.id, p) : n.delete(p.id))); return n })} />
+                </th>
+                {th('code', 'Código', 'hs')}{th('name', 'Producto')}{th('shelf', 'Lugar')}{th('stock', 'Stock', 'r')}
+                <th className="r hs">Mín.</th>{th('price', 'Precio', 'r')}{th('margin', 'Margen', 'r hs')}{th('status', 'Estado')}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((p) => (
+                <tr key={p.id} data-a tabIndex={0} onClick={() => setOpenId(p.id)} onKeyDown={(e) => { if (e.key === 'Enter') setOpenId(p.id) }}>
+                  <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Elegir ${p.name}`} checked={selected.has(p.id)} onChange={(e) => toggle(p, e.target.checked)} /></td>
+                  <td className="hs"><span className="tag">{p.code}</span></td>
+                  <td><span className="pname">{p.name}</span><span className="psub">{p.brand ?? '—'}</span></td>
+                  <td>{p.shelf ? <span className="tag">{p.shelf}</span> : <span className="muted">—</span>}</td>
+                  <td className="r num"><b>{p.counted ? p.stock : '—'}</b></td>
+                  <td className="r num muted hs">{p.min_stock}</td>
+                  <td className="r num">{formatMoney(toCents(p.price))}</td>
+                  <td className="r num muted hs">{p.cost > 0 && p.price > 0 ? `${Math.round(marginPct(toCents(p.price), toCents(p.cost)))}%` : '—'}</td>
+                  <td><StatusBadge status={p.status} /></td>
+                </tr>
+              ))}
+              {!rows.length && !isLoading && (
+                <tr><td colSpan={9}>
+                  <div className="empty">
+                    {summary && summary.total === 0
+                      ? <><b>Todavía no hay productos</b>Importá la planilla de Excel o creá el primero.</>
+                      : <><b>No hay productos con ese filtro</b>Probá con otra búsqueda o limpiá los filtros.</>}
+                  </div>
+                </td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div ref={sentinel} />
+        <div className="row muted" style={{ marginTop: 12, fontSize: 12.5 }}>
+          <span aria-live="polite">{isLoading ? 'Cargando…' : `${rows.length.toLocaleString('es-AR')} de ${total.toLocaleString('es-AR')} productos`}{isFetchingNextPage ? ' · cargando más…' : ''}</span>
+          {hasNextPage && !isFetchingNextPage && <button className="btn sm" onClick={() => void fetchNextPage()}>Ver más</button>}
+          <span className="sp" />
+          {summary && <span>Valor del stock: <b className="num" style={{ color: 'var(--ink)' }}>{formatMoney(toCents(summary.value_cost))}</b> a costo · <b className="num" style={{ color: 'var(--ink)' }}>{formatMoney(toCents(summary.value_price))}</b> a precio de venta</span>}
+        </div>
+      </div>
+
+      <ProductModal key={openId ?? 'none'} id={openId} onClose={() => setOpenId(null)} />
+      <NewProductModal open={modal === 'nuevo'} onClose={() => setModal(null)} onCreated={(id) => setOpenId(id)} />
+      <ImportModal open={modal === 'importar'} onClose={() => setModal(null)} />
+      <LabelsModal open={modal === 'etiquetas'} onClose={() => setModal(null)} selected={[...selected.values()]} filters={filters} />
+    </div>
+  )
+}

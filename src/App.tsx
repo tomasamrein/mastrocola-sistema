@@ -1,10 +1,54 @@
-import { formatMoney } from '@/lib/money'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { AppLayout } from '@/app/AppLayout'
+import { AuthProvider, useAuth } from '@/features/auth/AuthProvider'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { HomePage } from '@/features/home/HomePage'
+import { PlaceholderPage } from '@/features/home/PlaceholderPage'
+import { CountPage } from '@/features/stock/CountPage'
+import { StockPage } from '@/features/stock/StockPage'
+import { PrintProvider } from '@/ui/Print'
+import { ThemeProvider } from '@/ui/Theme'
+import { ToastProvider } from '@/ui/Toast'
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: true } } })
+
+function Gate() {
+  const { session, ready } = useAuth()
+  if (!ready) return <div className="login"><p className="muted">Cargando…</p></div>
+  if (!session) return <LoginPage />
+  return (
+    <Routes>
+      <Route element={<AppLayout />}>
+        <Route index element={<HomePage />} />
+        <Route path="stock" element={<StockPage />} />
+        <Route path="stock/conteo" element={<CountPage />} />
+        <Route path="venta" element={<PlaceholderPage icon="venta" title="Nueva venta" stage="Etapa 2" text="Acá vas a escanear los repuestos, elegir el taller y emitir el remito. Llega en la próxima etapa." />} />
+        <Route path="deposito" element={<PlaceholderPage icon="deposito" title="Depósito" stage="Etapa 1 · próximamente" text="El mapa de estanterías con conteo y movimiento de repuestos." />} />
+        <Route path="clientes" element={<PlaceholderPage icon="clientes" title="Clientes" stage="Etapa 2" text="Talleres, cuenta corriente y límites de crédito." />} />
+        <Route path="documentos" element={<PlaceholderPage icon="documentos" title="Documentos" stage="Etapa 3" text="Remitos, presupuestos y recibos para imprimir o mandar por WhatsApp." />} />
+        <Route path="metricas" element={<PlaceholderPage icon="metricas" title="Métricas" stage="Etapa 3" text="Cuánto vendés, cuánto ganás y qué se mueve." />} />
+        <Route path="ajustes" element={<PlaceholderPage icon="ajustes" title="Ajustes" stage="Etapa 3" text="Datos del negocio, reglas de alertas y copias de seguridad." />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  )
+}
 
 export function App() {
   return (
-    <main className="mx-auto max-w-xl p-8">
-      <h1 className="text-xl font-semibold tracking-tight">Sistema Mastrocola</h1>
-      <p className="text-muted mt-2">Base del proyecto lista. Ejemplo de formato: {formatMoney(123456700)}</p>
-    </main>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <PrintProvider>
+            <AuthProvider>
+              <BrowserRouter>
+                <Gate />
+              </BrowserRouter>
+            </AuthProvider>
+          </PrintProvider>
+        </ToastProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   )
 }

@@ -1,0 +1,84 @@
+import { useMemo, useState, type FormEvent } from 'react'
+import { formatMoney, fromCents, marginPct, parseMoney } from '@/lib/money'
+import type { ProductFull, ProductInput, Shelf } from './api'
+
+const toField = (v: number | null | undefined) => (v ? String(v).replace('.', ',') : '')
+
+interface Props {
+  initial: ProductFull | null
+  shelves: Shelf[]
+  busy: boolean
+  submitLabel: string
+  /** solo al crear: cantidad que hay hoy en el depósito */
+  askStock?: boolean
+  onSubmit: (input: ProductInput, initialStock: number | null) => void
+  onCancel: () => void
+  formId: string
+}
+
+export function ProductForm({ initial, shelves, busy, submitLabel, askStock, onSubmit, onCancel, formId }: Props) {
+  const [name, setName] = useState(initial?.name ?? '')
+  const [brand, setBrand] = useState(initial?.brand ?? '')
+  const [shelf, setShelf] = useState(initial?.shelf ?? '')
+  const [ean, setEan] = useState(initial?.ean ?? '')
+  const [ref, setRef] = useState(initial?.internal_ref ?? '')
+  const [min, setMin] = useState(String(initial?.min_stock ?? 0))
+  const [cost, setCost] = useState(toField(initial?.cost))
+  const [price, setPrice] = useState(toField(initial?.price))
+  const [stock, setStock] = useState('')
+  const [error, setError] = useState('')
+
+  const margin = useMemo(() => {
+    const c = parseMoney(cost)
+    const p = parseMoney(price)
+    if (!c || !p) return 'Cargá costo y precio para ver el margen.'
+    if (p < c) return <span style={{ color: 'var(--bad)', fontWeight: 600 }}>El precio está por debajo del costo.</span>
+    return <>Margen: <b>{Math.round(marginPct(p, c))}%</b> · ganás {formatMoney(p - c)} por unidad</>
+  }, [cost, price])
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    const priceC = parseMoney(price || '0')
+    const costC = parseMoney(cost || '0')
+    const minN = Number(min || 0)
+    const stockN = stock.trim() === '' ? null : Number(stock)
+    if (!name.trim()) return setError('Falta el nombre del repuesto')
+    if (priceC === null || priceC < 0) return setError('El precio de venta no es válido')
+    if (costC === null || costC < 0) return setError('El costo no es válido')
+    if (!Number.isInteger(minN) || minN < 0) return setError('El stock mínimo tiene que ser un número entero')
+    if (stockN !== null && (!Number.isInteger(stockN) || stockN < 0)) return setError('La cantidad tiene que ser un número entero desde 0')
+    setError('')
+    onSubmit({ name: name.trim(), brand: brand.trim(), shelf, ean: ean.trim(), internal_ref: ref.trim(), min_stock: minN, cost: fromCents(costC), price: fromCents(priceC) }, stockN)
+  }
+
+  return (
+    <form id={formId} onSubmit={submit} noValidate>
+      <label className="f" htmlFor={`${formId}-name`}>Nombre del repuesto</label>
+      <input id={`${formId}-name`} className="input" data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej.: Filtro de aceite Palio 1.4" />
+      <div className="fgrid">
+        <div><label className="f" htmlFor={`${formId}-brand`}>Marca</label><input id={`${formId}-brand`} className="input" value={brand} onChange={(e) => setBrand(e.target.value)} /></div>
+        <div>
+          <label className="f" htmlFor={`${formId}-shelf`}>Estantería</label>
+          <select id={`${formId}-shelf`} className="input" value={shelf} onChange={(e) => setShelf(e.target.value)}>
+            <option value="">Sin ubicación todavía</option>
+            {shelves.map((s) => <option key={s.code} value={s.code}>{s.code} · {s.name}</option>)}
+          </select>
+        </div>
+        <div><label className="f" htmlFor={`${formId}-cost`}>Costo</label><input id={`${formId}-cost`} className="input" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="$" /></div>
+        <div><label className="f" htmlFor={`${formId}-price`}>Precio de venta</label><input id={`${formId}-price`} className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="$" /></div>
+        <div><label className="f" htmlFor={`${formId}-min`}>Stock mínimo (avisa al llegar)</label><input id={`${formId}-min`} className="input" type="number" min={0} value={min} onChange={(e) => setMin(e.target.value)} /></div>
+        {askStock && (
+          <div><label className="f" htmlFor={`${formId}-stock`}>Cantidad que hay hoy</label><input id={`${formId}-stock`} className="input" type="number" min={0} value={stock} onChange={(e) => setStock(e.target.value)} placeholder="Dejalo vacío si no lo contaste" /></div>
+        )}
+        <div><label className="f" htmlFor={`${formId}-ean`}>Código de barras del fabricante</label><input id={`${formId}-ean`} className="input" value={ean} onChange={(e) => setEan(e.target.value)} placeholder="Opcional" /></div>
+        <div><label className="f" htmlFor={`${formId}-ref`}>Código interno</label><input id={`${formId}-ref`} className="input" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Opcional" /></div>
+      </div>
+      <p className="hint">{margin}</p>
+      {error && <p className="err" role="alert">{error}</p>}
+      <div className="row" style={{ marginTop: 14, justifyContent: 'flex-end' }}>
+        <button type="button" className="btn" onClick={onCancel}>Cancelar</button>
+        <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Guardando…' : submitLabel}</button>
+      </div>
+    </form>
+  )
+}

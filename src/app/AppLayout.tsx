@@ -1,0 +1,131 @@
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { useSummary } from '@/features/stock/hooks'
+import { supabase } from '@/lib/supabase'
+import { Icon, type IconName } from '@/ui/icons'
+import { Modal } from '@/ui/Modal'
+import { useTheme } from '@/ui/Theme'
+
+interface NavItem { key: IconName; to: string; label: string }
+const GROUPS: { title: string; items: NavItem[] }[] = [
+  { title: 'Operación', items: [
+    { key: 'inicio', to: '/', label: 'Inicio' },
+    { key: 'venta', to: '/venta', label: 'Nueva venta' },
+    { key: 'stock', to: '/stock', label: 'Stock' },
+    { key: 'deposito', to: '/deposito', label: 'Depósito' },
+  ] },
+  { title: 'Gestión', items: [
+    { key: 'clientes', to: '/clientes', label: 'Clientes' },
+    { key: 'documentos', to: '/documentos', label: 'Documentos' },
+    { key: 'metricas', to: '/metricas', label: 'Métricas' },
+  ] },
+  { title: 'Sistema', items: [{ key: 'ajustes', to: '/ajustes', label: 'Ajustes' }] },
+]
+const ALL = GROUPS.flatMap((g) => g.items)
+
+function titleFor(path: string): string {
+  if (path.startsWith('/stock/conteo')) return 'Contar stock'
+  const hit = ALL.find((i) => (i.to === '/' ? path === '/' : path.startsWith(i.to)))
+  return hit?.label ?? 'Sistema Mastrocola'
+}
+
+export function AppLayout() {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const { theme, toggle } = useTheme()
+  const summary = useSummary()
+  const [more, setMore] = useState(false)
+  const alerts = (summary.data?.out_count ?? 0) + (summary.data?.low_count ?? 0)
+  const title = titleFor(pathname)
+
+  useEffect(() => {
+    document.title = `${title} · Sistema Mastrocola`
+  }, [title])
+
+  // Atajos: F2 nueva venta, "/" y Ctrl/⌘ K buscar.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((e.target as HTMLElement).tagName)
+      if (e.key === 'F2') { e.preventDefault(); navigate('/venta') }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); navigate('/stock?buscar=1') }
+      else if (e.key === '/' && !typing && !document.querySelector('[role=dialog]')) { e.preventDefault(); navigate('/stock?buscar=1') }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [navigate])
+
+  return (
+    <div className="app">
+      <aside className="side">
+        <div className="brand"><div className="mark">M</div><div><b>Mastrocola</b><span>Repuestos</span></div></div>
+        <nav className="nav" aria-label="Secciones">
+          {GROUPS.map((g) => (
+            <div key={g.title}>
+              <div className="nav-h">{g.title}</div>
+              {g.items.map((i) => (
+                <NavLink key={i.to} to={i.to} end={i.to === '/'}>
+                  <Icon name={i.key} />
+                  {i.label}
+                  {i.key === 'stock' && alerts > 0 && <span className="cnt hot">{alerts}</span>}
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="spacer" />
+        <div className="who">
+          <div className="av">NM</div>
+          <div><b>Nico Mastrocola</b><span>Dueño</span></div>
+          <button type="button" onClick={() => void supabase.auth.signOut()}>Salir</button>
+        </div>
+      </aside>
+
+      <main className="main">
+        <header className="bar">
+          <h1>{title}</h1>
+          <button className="searchbtn" type="button" onClick={() => navigate('/stock?buscar=1')} aria-label="Buscar un repuesto">
+            <Icon name="search" />
+            <span>Buscar repuesto por nombre o código…</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <span className="sp" />
+          <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+            <button type="button" className="ibtn mob" onClick={() => navigate('/stock?buscar=1')} aria-label="Buscar"><Icon name="search" /></button>
+            <button type="button" className="ibtn" onClick={toggle} aria-label="Cambiar tema" title="Tema claro / oscuro"><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
+            <button type="button" className="btn primary hide-m" onClick={() => navigate('/venta')}><Icon name="plus" />Nueva venta</button>
+          </div>
+        </header>
+        <Outlet />
+      </main>
+
+      <nav className="tabbar" aria-label="Secciones">
+        <NavLink to="/" end><Icon name="inicio" />Inicio</NavLink>
+        <NavLink to="/stock"><Icon name="stock" />Stock</NavLink>
+        <NavLink to="/venta" className="fab" aria-label="Nueva venta"><i><Icon name="venta" /></i><span>Venta</span></NavLink>
+        <NavLink to="/clientes"><Icon name="clientes" />Clientes</NavLink>
+        <button type="button" onClick={() => setMore(true)}><Icon name="dots" />Más</button>
+      </nav>
+
+      <Modal open={more} onClose={() => setMore(false)} title="Más opciones" size="sm">
+        <div className="list">
+          {(['deposito', 'documentos', 'metricas', 'ajustes'] as const).map((k) => {
+            const item = ALL.find((i) => i.key === k)!
+            return (
+              <div key={k} className="li click" role="button" tabIndex={0}
+                onClick={() => { setMore(false); navigate(item.to) }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { setMore(false); navigate(item.to) } }}>
+                <span className="av"><Icon name={k} /></span><div className="t"><b>{item.label}</b></div>
+              </div>
+            )
+          })}
+          <div className="li click" role="button" tabIndex={0} onClick={toggle} onKeyDown={(e) => { if (e.key === 'Enter') toggle() }}>
+            <span className="av"><Icon name="moon" /></span><div className="t"><b>Cambiar tema claro / oscuro</b></div>
+          </div>
+          <div className="li click" role="button" tabIndex={0} onClick={() => void supabase.auth.signOut()} onKeyDown={(e) => { if (e.key === 'Enter') void supabase.auth.signOut() }}>
+            <span className="av"><Icon name="arrow" /></span><div className="t"><b>Salir</b></div>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  )
+}
