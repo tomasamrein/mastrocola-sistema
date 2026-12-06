@@ -136,7 +136,7 @@ export async function getMovements(productId: string): Promise<Movement[]> {
 
 export async function saveProduct(id: string | null, d: ProductInput): Promise<ProductFull> {
   const data = { ...d, shelf: d.shelf || null, brand: d.brand || null, ean: d.ean || null, internal_ref: d.internal_ref || null }
-  return unwrap(await supabase.rpc('upsert_product', { p_id: id ?? undefined, p_data: data })) as ProductFull
+  return unwrap(await supabase.rpc('upsert_product', { p_id: id, p_data: data })) as ProductFull
 }
 
 export async function adjustStock(key: string, items: { product_id: string; new_qty: number }[], reason: string): Promise<AdjustResult> {

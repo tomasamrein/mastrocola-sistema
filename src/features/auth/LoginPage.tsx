@@ -20,7 +20,7 @@ export function LoginPage() {
   return (
     <div className="login">
       <form className="card" onSubmit={submit}>
-        <div className="mark" aria-hidden="true">M</div>
+        <img className="mark" src="/logo.svg" alt="" />
         <h1>Sistema Mastrocola</h1>
         <p className="muted">Entrá con tu email y contraseña.</p>
         {!supabaseConfigured && (

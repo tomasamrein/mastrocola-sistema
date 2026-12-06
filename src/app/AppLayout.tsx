@@ -57,7 +57,7 @@ export function AppLayout() {
   return (
     <div className="app">
       <aside className="side">
-        <div className="brand"><div className="mark">M</div><div><b>Mastrocola</b><span>Repuestos</span></div></div>
+        <div className="brand"><img className="mark" src="/logo.svg" alt="" /><div><b>Mastrocola</b><span>Repuestos</span></div></div>
         <nav className="nav" aria-label="Secciones">
           {GROUPS.map((g) => (
             <div key={g.title}>
