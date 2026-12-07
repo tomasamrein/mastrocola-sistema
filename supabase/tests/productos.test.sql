@@ -186,3 +186,62 @@ begin
   assert (select stock from products where id=b) = 2, 'stock intacto';
   raise exception 'TESTS_OK: archivados';
 end $test$;
+
+-- ---------------------------------------------------------------- medida y equivalencias (migración 20261207000003)
+do $test$
+declare r jsonb; a uuid; b uuid; c uuid; n int; k uuid;
+begin
+  perform set_config('request.jwt.claim.sub', gen_random_uuid()::text, true);
+  r := import_products(gen_random_uuid(), '[
+    {"row":2,"name":"10-873 · Biela · K4M · STD","internal_ref":"10-873","part_type":"Biela","vehicle":"Renault  1.6 K4M","measure_mm":0,"brand":"Sintermetal"},
+    {"row":3,"name":"10-873 · Biela · K4M · 0,25 mm","internal_ref":"10-873","part_type":"biela","vehicle":"Renault 1.6 K4M","measure_mm":0.25,"brand":"Sintermetal"},
+    {"row":4,"name":"R951 · Biela · K4M · 0,50 mm","internal_ref":"R951","part_type":"biela","vehicle":"Renault 1.6 K4M","measure_mm":0.5,"equiv_code":"10-873","brand":"SGB"},
+    {"row":5,"name":"BI18350A · Biela · K4M · 0,25 mm","internal_ref":"BI18350A","part_type":"biela","vehicle":"Renault 1.6 K4M","measure_mm":0.25,"equiv_code":"10-873","brand":"STH"},
+    {"row":6,"name":"M18676 · Bancada · K4M · STD","internal_ref":"M18676","part_type":"bancada","measure_mm":0,"equiv_code":"20-371/5","brand":"Mahle"},
+    {"row":7,"name":"20-371 · Bancada · K4M · STD","internal_ref":"20-371/5","part_type":"bancada","measure_mm":0,"brand":"Sintermetal"}
+  ]'::jsonb);
+  assert (r->>'created')::int = 6 and jsonb_array_length(r->'errors') = 0, r::text;
+
+  -- tipo y vehículo normalizados (minúsculas, espacios colapsados)
+  assert (select part_type from products where internal_ref = '10-873' and measure_mm = 0) = 'biela';
+  assert (select vehicle from products where internal_ref = '10-873' and measure_mm = 0) = 'Renault 1.6 K4M';
+
+  -- mismo código en otra medida es otro producto; la segunda corrida no duplica
+  assert (select count(*) from products where internal_ref = '10-873') = 2;
+  r := import_products(gen_random_uuid(), '[{"row":2,"name":"otro nombre","internal_ref":"10-873","measure_mm":0,"price":1000}]'::jsonb);
+  assert (r->>'created')::int = 0 and (r->>'updated')::int = 1, r::text;
+  assert (select count(*) from products where internal_ref = '10-873') = 2, 'no duplica por código + medida';
+
+  -- el índice único frena un alta manual repetida
+  begin
+    perform upsert_product(null, '{"name":"Duplicado","internal_ref":"10-873","measure_mm":0}');
+    raise exception 'debió fallar';
+  exception when unique_violation then
+    assert sqlerrm like '%código interno y esa medida%', sqlerrm;
+  end;
+
+  -- búsqueda por vehículo, tipo y medida
+  select count(*) into n from search_products('k4m biela 0,25'); assert n = 2, 'busca por vehículo, tipo y medida: ' || n;
+  select count(*) into n from search_products('std bancada'); assert n = 2, 'busca STD: ' || n;
+
+  -- equivalentes: misma medida y mismo grupo
+  select id into a from products where internal_ref = 'R951';              -- 0,50 → no hay otro en 0,50
+  assert (select count(*) from product_equivalents(a)) = 0, 'R951 0,50 no tiene equivalentes';
+  select id into b from products where internal_ref = '10-873' and measure_mm = 0.25;
+  assert (select count(*) from product_equivalents(b)) = 1, 'la referencia 0,25 ve a BI18350A';
+  assert (select internal_ref from product_equivalents(b)) = 'BI18350A';
+  select id into c from products where internal_ref = 'M18676';            -- equiv 20-371/5 ≡ 20-371/5 (código 20-371/5)
+  assert (select count(*) from product_equivalents(c)) = 1, 'sufijo /5 se ignora';
+
+  -- el stock de equivalentes: los que tienen stock salen primero
+  select id into a from products where internal_ref = 'BI18350A';
+  perform adjust_stock(gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_id', a, 'new_qty', 3)), 'x');
+  assert (select stock from product_equivalents(b) limit 1) = 3;
+
+  -- medida fuera de rango
+  r := import_products(gen_random_uuid(), '[{"row":9,"name":"X","measure_mm":12}]'::jsonb);
+  assert jsonb_array_length(r->'errors') = 1, r::text;
+
+  assert (select count(*) from verify_stock()) = 0;
+  raise exception 'TESTS_OK: medida y equivalencias';
+end $test$;

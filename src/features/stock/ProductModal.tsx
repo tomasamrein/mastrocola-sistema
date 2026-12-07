@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { formatMeasure } from '@/domain/product-attrs'
 import { friendlyError } from '@/lib/errors'
 import { newKey } from '@/lib/idempotency'
 import { formatMoney, marginPct, toCents } from '@/lib/money'
@@ -11,7 +12,7 @@ import { adjustStock, restoreProduct, saveProduct, type Movement } from './api'
 import { DeleteModal } from './DeleteModal'
 import { Label } from './Label'
 import { ProductForm } from './ProductForm'
-import { useMovements, useProduct, useRefreshStock, useShelves } from './hooks'
+import { useEquivalents, useMovements, useProduct, useRefreshStock, useShelves } from './hooks'
 import { StatusBadge, statusOf } from './status'
 
 const MOVE_LABEL: Record<Movement['type'], [string, string]> = {
@@ -26,6 +27,7 @@ export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id:
   const [tab, setTab] = useState<Tab>(startTab)
   const { data: p, isLoading } = useProduct(id)
   const { data: moves } = useMovements(id, tab === 'mov')
+  const { data: equivalents = [] } = useEquivalents(id)
   const { data: shelves = [] } = useShelves()
   const refresh = useRefreshStock()
   const toast = useToast()
@@ -130,8 +132,31 @@ export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id:
                     <div className="sumrow"><span>Costo</span><b className="num">{p.cost > 0 ? formatMoney(toCents(p.cost)) : '—'}</b></div>
                     <div className="sumrow"><span>Código del fabricante</span><b>{p.ean ?? '—'}</b></div>
                     <div className="sumrow"><span>Código interno</span><b>{p.internal_ref ?? '—'}</b></div>
+                    {p.part_type && <div className="sumrow"><span>Tipo</span><b>{p.part_type}</b></div>}
+                    {p.vehicle && <div className="sumrow"><span>Vehículo</span><b>{p.vehicle}</b></div>}
+                    {p.measure_mm !== null && <div className="sumrow"><span>Medida</span><b>{formatMeasure(p.measure_mm)}</b></div>}
+                    {p.equiv_code && <div className="sumrow"><span>Equivale a</span><b>{p.equiv_code}</b></div>}
                   </div>
                 </div>
+                {equivalents.length > 0 && (
+                  <div style={{ marginTop: 14 }}>
+                    <b style={{ fontSize: 13 }}>Equivalentes{p.measure_mm !== null ? ` (misma medida: ${formatMeasure(p.measure_mm)})` : ''}</b>
+                    {p.counted_at && p.stock <= 0 && equivalents.some((e) => e.counted && e.stock > 0) && (
+                      <div className="callout info" style={{ margin: '8px 0' }}><Icon name="alert" /><div>Este no tiene stock, pero hay equivalentes disponibles.</div></div>
+                    )}
+                    <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Código</th><th>Marca</th><th>Estantería</th><th className="r">Stock</th><th className="r">Precio</th></tr></thead><tbody>
+                      {equivalents.map((e) => (
+                        <tr key={e.id}>
+                          <td><span className="pname">{e.internal_ref ?? e.code}</span></td>
+                          <td>{e.brand ?? '—'}</td>
+                          <td>{e.shelf ?? '—'}</td>
+                          <td className="r num"><b>{e.counted ? e.stock : 'Sin contar'}</b></td>
+                          <td className="r num">{e.price > 0 ? formatMoney(toCents(e.price)) : '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody></table></div>
+                  </div>
+                )}
                 {!p.counted_at && <div className="callout info" style={{ marginTop: 14 }}><Icon name="alert" /><div>Todavía no se contó este producto. Cuando lo cuentes, empieza a avisar si queda poco.</div></div>}
               </>
             )}

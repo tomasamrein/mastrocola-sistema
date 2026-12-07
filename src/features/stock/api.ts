@@ -58,6 +58,11 @@ export interface ProductFull {
   stock: number
   counted_at: string | null
   active: boolean
+  part_type: string | null
+  vehicle: string | null
+  /** milímetros: 0 = STD, null = no aplica */
+  measure_mm: number | null
+  equiv_code: string | null
 }
 
 export interface Movement {
@@ -77,6 +82,24 @@ export interface ProductInput {
   min_stock: number
   cost: number
   price: number
+  part_type: string
+  vehicle: string
+  /** '' = no aplica · '0' = STD · '0.25'… */
+  measure_mm: string
+  equiv_code: string
+}
+
+export interface Equivalent {
+  id: string
+  code: string
+  name: string
+  brand: string | null
+  internal_ref: string | null
+  shelf: string | null
+  stock: number
+  counted: boolean
+  price: number
+  measure_mm: number | null
 }
 
 export interface ImportResult {
@@ -124,8 +147,13 @@ export async function listShelves(): Promise<Shelf[]> {
 
 export async function getProduct(id: string): Promise<ProductFull> {
   return unwrap(
-    await supabase.from('products').select('id,code,ean,internal_ref,name,brand,shelf,min_stock,cost,price,stock,counted_at,active').eq('id', id).single(),
+    await supabase.from('products').select('id,code,ean,internal_ref,name,brand,shelf,min_stock,cost,price,stock,counted_at,active,part_type,vehicle,measure_mm,equiv_code').eq('id', id).single(),
   ) as ProductFull
+}
+
+/** Productos intercambiables: mismo código de referencia, misma medida y mismo tipo. */
+export async function getEquivalents(productId: string): Promise<Equivalent[]> {
+  return unwrap(await supabase.rpc('product_equivalents', { p_id: productId })) as Equivalent[]
 }
 
 export async function getMovements(productId: string): Promise<Movement[]> {
@@ -135,7 +163,12 @@ export async function getMovements(productId: string): Promise<Movement[]> {
 }
 
 export async function saveProduct(id: string | null, d: ProductInput): Promise<ProductFull> {
-  const data = { ...d, shelf: d.shelf || null, brand: d.brand || null, ean: d.ean || null, internal_ref: d.internal_ref || null }
+  const data = {
+    ...d,
+    shelf: d.shelf || null, brand: d.brand || null, ean: d.ean || null, internal_ref: d.internal_ref || null,
+    part_type: d.part_type || null, vehicle: d.vehicle || null, equiv_code: d.equiv_code || null,
+    measure_mm: d.measure_mm === '' ? null : Number(d.measure_mm),
+  }
   return unwrap(await supabase.rpc('upsert_product', { p_id: id, p_data: data })) as ProductFull
 }
 

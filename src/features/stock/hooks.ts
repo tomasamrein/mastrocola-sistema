@@ -1,9 +1,11 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getMovements, getProduct, getSummary, listShelves, searchProducts, type StockFilters } from './api'
+import { getEquivalents, getMovements, getProduct, getSummary, listShelves, searchProducts, type StockFilters } from './api'
 
 export const useSummary = () => useQuery({ queryKey: ['summary'], queryFn: getSummary })
 export const useShelves = () => useQuery({ queryKey: ['shelves'], queryFn: listShelves, staleTime: 5 * 60_000 })
 export const useProduct = (id: string | null) => useQuery({ queryKey: ['product', id], queryFn: () => getProduct(id!), enabled: !!id })
+export const useEquivalents = (id: string | null) =>
+  useQuery({ queryKey: ['equivalents', id], queryFn: () => getEquivalents(id!), enabled: !!id })
 export const useMovements = (id: string | null, enabled: boolean) =>
   useQuery({ queryKey: ['movements', id], queryFn: () => getMovements(id!), enabled: !!id && enabled })
 
@@ -27,5 +29,6 @@ export function useRefreshStock() {
     void qc.invalidateQueries({ queryKey: ['summary'] })
     void qc.invalidateQueries({ queryKey: ['product'] })
     void qc.invalidateQueries({ queryKey: ['movements'] })
+    void qc.invalidateQueries({ queryKey: ['equivalents'] })
   }
 }

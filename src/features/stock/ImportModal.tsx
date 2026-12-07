@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import {
-  buildRows, chunk, detectColumns, FIELD_LABELS, FIELD_ORDER, hasError, summarize, toPayload,
+  buildRows, canComposeName, chunk, detectColumns, FIELD_LABELS, FIELD_ORDER, hasError, summarize, toPayload,
   type Cell, type Mapping,
 } from '@/domain/import-products'
 import { friendlyError } from '@/lib/errors'
@@ -27,12 +27,13 @@ export function ImportModal({ open, onClose }: { open: boolean; onClose: () => v
   const [mapping, setMapping] = useState<Mapping | null>(null)
   const [guessed, setGuessed] = useState(false)
   const [updatePrices, setUpdatePrices] = useState(true)
+  const [namePrefix, setNamePrefix] = useState('')
   const [error, setError] = useState('')
   const [progress, setProgress] = useState({ done: 0, total: 0 })
   const [result, setResult] = useState<ImportResult | null>(null)
   const [runKeys] = useState(() => new Map<number, string>())
 
-  const parsed = useMemo(() => (mapping ? buildRows(sheet, headerRow, mapping) : []), [sheet, headerRow, mapping])
+  const parsed = useMemo(() => (mapping ? buildRows(sheet, headerRow, mapping, { namePrefix }) : []), [sheet, headerRow, mapping, namePrefix])
   const sum = useMemo(() => summarize(parsed), [parsed])
   const width = Math.max(0, ...sheet.slice(0, 20).map((r) => r.length))
   const columnLabel = (i: number) => {
@@ -41,7 +42,7 @@ export function ImportModal({ open, onClose }: { open: boolean; onClose: () => v
   }
 
   function reset() {
-    setStep('pick'); setFileName(''); setSheet([]); setMapping(null); setError(''); setResult(null); setProgress({ done: 0, total: 0 }); runKeys.clear()
+    setStep('pick'); setNamePrefix(''); setFileName(''); setSheet([]); setMapping(null); setError(''); setResult(null); setProgress({ done: 0, total: 0 }); runKeys.clear()
     if (fileRef.current) fileRef.current.value = ''
   }
   const close = () => { if (step !== 'running') { reset(); onClose() } }
@@ -89,7 +90,7 @@ export function ImportModal({ open, onClose }: { open: boolean; onClose: () => v
     }
   }
 
-  const needMapping = mapping && (mapping.name === null)
+  const needMapping = mapping && mapping.name === null && !canComposeName(mapping)
 
   return (
     <Modal open={open} onClose={close} size="lg" title="Importar productos desde Excel" sub="El sistema revisa cada fila antes de guardar"
@@ -137,6 +138,13 @@ export function ImportModal({ open, onClose }: { open: boolean; onClose: () => v
               ))}
             </div>
           </details>
+          {canComposeName(mapping) && (
+            <div style={{ marginBottom: 12 }}>
+              <div className="callout info" style={{ marginBottom: 8 }}><Icon name="check" /><div>La planilla no tiene nombre: lo armamos con código, tipo, vehículo y medida. Cada código con su medida es un producto distinto.</div></div>
+              <label className="f" htmlFor="name-prefix">Texto delante del tipo (opcional)</label>
+              <input id="name-prefix" className="input" value={namePrefix} onChange={(e) => setNamePrefix(e.target.value)} placeholder="Ej.: Cojinete de" />
+            </div>
+          )}
           <label className="row" style={{ gap: 8, marginBottom: 12 }}>
             <input type="checkbox" checked={updatePrices} onChange={(e) => setUpdatePrices(e.target.checked)} />
             Si el producto ya existe, actualizar su precio con el de la planilla

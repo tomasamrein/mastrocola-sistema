@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
+import { COMMON_MEASURES, formatMeasure } from '@/domain/product-attrs'
 import { formatMoney, fromCents, marginPct, parseMoney } from '@/lib/money'
 import type { ProductFull, ProductInput, Shelf } from './api'
 
@@ -26,6 +27,14 @@ export function ProductForm({ initial, shelves, busy, submitLabel, askStock, onS
   const [cost, setCost] = useState(toField(initial?.cost))
   const [price, setPrice] = useState(toField(initial?.price))
   const [stock, setStock] = useState('')
+  const [partType, setPartType] = useState(initial?.part_type ?? '')
+  const [vehicle, setVehicle] = useState(initial?.vehicle ?? '')
+  const [measure, setMeasure] = useState(initial?.measure_mm == null ? '' : String(initial.measure_mm))
+  const [equiv, setEquiv] = useState(initial?.equiv_code ?? '')
+  const measures = useMemo(() => {
+    const extra = initial?.measure_mm != null && !COMMON_MEASURES.includes(initial.measure_mm) ? [initial.measure_mm] : []
+    return [...COMMON_MEASURES, ...extra]
+  }, [initial])
   const [error, setError] = useState('')
 
   const margin = useMemo(() => {
@@ -48,7 +57,8 @@ export function ProductForm({ initial, shelves, busy, submitLabel, askStock, onS
     if (!Number.isInteger(minN) || minN < 0) return setError('El stock mínimo tiene que ser un número entero')
     if (stockN !== null && (!Number.isInteger(stockN) || stockN < 0)) return setError('La cantidad tiene que ser un número entero desde 0')
     setError('')
-    onSubmit({ name: name.trim(), brand: brand.trim(), shelf, ean: ean.trim(), internal_ref: ref.trim(), min_stock: minN, cost: fromCents(costC), price: fromCents(priceC) }, stockN)
+    onSubmit({ name: name.trim(), brand: brand.trim(), shelf, ean: ean.trim(), internal_ref: ref.trim(), min_stock: minN, cost: fromCents(costC), price: fromCents(priceC),
+      part_type: partType.trim(), vehicle: vehicle.trim(), measure_mm: measure, equiv_code: equiv.trim() }, stockN)
   }
 
   return (
@@ -73,6 +83,21 @@ export function ProductForm({ initial, shelves, busy, submitLabel, askStock, onS
         <div><label className="f" htmlFor={`${formId}-ean`}>Código de barras del fabricante</label><input id={`${formId}-ean`} className="input" value={ean} onChange={(e) => setEan(e.target.value)} placeholder="Opcional" /></div>
         <div><label className="f" htmlFor={`${formId}-ref`}>Código interno</label><input id={`${formId}-ref`} className="input" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Opcional" /></div>
       </div>
+      <details open={!!(initial?.part_type || initial?.vehicle || initial?.measure_mm != null || initial?.equiv_code)} style={{ marginTop: 12 }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 13 }}>Medida, vehículo y equivalencia (opcional)</summary>
+        <div className="fgrid" style={{ marginTop: 10 }}>
+          <div><label className="f" htmlFor={`${formId}-type`}>Tipo</label><input id={`${formId}-type`} className="input" value={partType} onChange={(e) => setPartType(e.target.value)} placeholder="Ej.: biela" /></div>
+          <div><label className="f" htmlFor={`${formId}-veh`}>Vehículo o motor</label><input id={`${formId}-veh`} className="input" value={vehicle} onChange={(e) => setVehicle(e.target.value)} placeholder="Ej.: Renault 1.6 K4M" /></div>
+          <div>
+            <label className="f" htmlFor={`${formId}-mm`}>Medida</label>
+            <select id={`${formId}-mm`} className="input" value={measure} onChange={(e) => setMeasure(e.target.value)}>
+              <option value="">No aplica</option>
+              {measures.map((m) => <option key={m} value={String(m)}>{formatMeasure(m)}</option>)}
+            </select>
+          </div>
+          <div><label className="f" htmlFor={`${formId}-eq`}>Equivale a (código)</label><input id={`${formId}-eq`} className="input" value={equiv} onChange={(e) => setEquiv(e.target.value)} placeholder="Ej.: 10-873" /></div>
+        </div>
+      </details>
       <p className="hint">{margin}</p>
       {error && <p className="err" role="alert">{error}</p>}
       <div className="row" style={{ marginTop: 14, justifyContent: 'flex-end' }}>
