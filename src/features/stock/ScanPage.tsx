@@ -11,12 +11,12 @@ import { useRefreshStock } from './hooks'
 import { PickProductModal } from './PickProductModal'
 
 type Mode = 'count' | 'receive'
-interface Line { id: string; code: string; name: string; shelf: string | null; before: number; counted: boolean; qty: number }
+interface Line { id: string; code: string | null; name: string; shelf: string | null; before: number; counted: boolean; qty: number }
 
 const COPY = {
   count: {
     lead: 'Escaneá cada repuesto: cada lectura suma 1 unidad al conteo. Si el código es nuevo, te pedimos elegir el producto y queda vinculado. Al terminar, guardá.',
-    placeholder: 'Escaneá el repuesto (o escribí el código REP-0001) y tocá Enter',
+    placeholder: 'Escaneá el repuesto (o escribí su código, ej. CE-001) y tocá Enter',
     save: 'Guardar conteo',
     empty: 'Escaneá el primer repuesto para empezar.',
     headQty: 'Contado',
@@ -69,11 +69,11 @@ export function ScanPage({ mode }: { mode: Mode }) {
     if (!code) return
     setQ('')
     try {
-      const r = await searchProducts({ q: code, status: 'all', shelf: '', sort: 'name', dir: 'asc' }, 0, 8)
+      const r = await searchProducts({ q: code, status: 'all', shelf: '', supplier: '', dictionary: '', sort: 'name', dir: 'asc' }, 0, 8)
       const hit = r.rows.find((x) => x.exact) ?? (!isBarcode(code) && r.rows.length === 1 ? r.rows[0] : undefined)
       if (hit) return addLine(hit)
       if (isBarcode(code)) return setPick({ barcode: code, query: '' })
-      if (/^REP-\d+$/i.test(code)) return toast(`No existe el producto ${code}`, 'warn')
+      if (/^[A-Z]{2,5}-\d{3,}$/i.test(code)) return toast(`No existe el producto ${code}`, 'warn')
       setPick({ barcode: null, query: code })
     } catch (e) {
       toast(friendlyError(e), 'bad')
@@ -152,7 +152,7 @@ export function ScanPage({ mode }: { mode: Mode }) {
                 {lines.map((l) => (
                   <tr key={l.id} style={flash === l.id ? { background: 'var(--accent-soft)' } : undefined}>
                     <td>
-                      <span className="pname">{l.name}</span><span className="psub">{l.code}</span>
+                      <span className="pname">{l.name}</span><span className="psub">{l.code ?? 'sin código'}</span>
                       {mode === 'receive' && !l.counted && <span className="badge b-mute" style={{ marginTop: 4 }}>Sin contar todavía</span>}
                     </td>
                     <td>{l.shelf ? <span className="tag">{l.shelf}</span> : <span className="muted">—</span>}</td>

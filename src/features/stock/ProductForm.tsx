@@ -1,13 +1,15 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { COMMON_MEASURES, formatMeasure } from '@/domain/product-attrs'
 import { formatMoney, fromCents, marginPct, parseMoney } from '@/lib/money'
-import type { ProductFull, ProductInput, Shelf } from './api'
+import type { DictionaryEntry, ProductFull, ProductInput, Shelf, Supplier } from './api'
 
 const toField = (v: number | null | undefined) => (v ? String(v).replace('.', ',') : '')
 
 interface Props {
   initial: ProductFull | null
   shelves: Shelf[]
+  suppliers: Supplier[]
+  dictionary: DictionaryEntry[]
   busy: boolean
   submitLabel: string
   /** solo al crear: cantidad que hay hoy en el depósito */
@@ -17,7 +19,7 @@ interface Props {
   formId: string
 }
 
-export function ProductForm({ initial, shelves, busy, submitLabel, askStock, onSubmit, onCancel, formId }: Props) {
+export function ProductForm({ initial, shelves, suppliers, dictionary, busy, submitLabel, askStock, onSubmit, onCancel, formId }: Props) {
   const [name, setName] = useState(initial?.name ?? '')
   const [brand, setBrand] = useState(initial?.brand ?? '')
   const [shelf, setShelf] = useState(initial?.shelf ?? '')
@@ -29,6 +31,8 @@ export function ProductForm({ initial, shelves, busy, submitLabel, askStock, onS
   const [stock, setStock] = useState('')
   const [partType, setPartType] = useState(initial?.part_type ?? '')
   const [vehicle, setVehicle] = useState(initial?.vehicle ?? '')
+  const [supplier, setSupplier] = useState(initial?.supplier_id ?? '')
+  const [dict, setDict] = useState(initial?.dictionary_id ?? '')
   const [measure, setMeasure] = useState(initial?.measure_mm == null ? '' : String(initial.measure_mm))
   const [equiv, setEquiv] = useState(initial?.equiv_code ?? '')
   const measures = useMemo(() => {
@@ -58,7 +62,7 @@ export function ProductForm({ initial, shelves, busy, submitLabel, askStock, onS
     if (stockN !== null && (!Number.isInteger(stockN) || stockN < 0)) return setError('La cantidad tiene que ser un número entero desde 0')
     setError('')
     onSubmit({ name: name.trim(), brand: brand.trim(), shelf, ean: ean.trim(), internal_ref: ref.trim(), min_stock: minN, cost: fromCents(costC), price: fromCents(priceC),
-      part_type: partType.trim(), vehicle: vehicle.trim(), measure_mm: measure, equiv_code: equiv.trim() }, stockN)
+      part_type: partType.trim(), vehicle: vehicle.trim(), measure_mm: measure, equiv_code: equiv.trim(), supplier_id: supplier, dictionary_id: dict }, stockN)
   }
 
   return (
@@ -66,6 +70,24 @@ export function ProductForm({ initial, shelves, busy, submitLabel, askStock, onS
       <label className="f" htmlFor={`${formId}-name`}>Nombre del repuesto</label>
       <input id={`${formId}-name`} className="input" data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej.: Filtro de aceite Palio 1.4" />
       <div className="fgrid">
+        <div>
+          <label className="f" htmlFor={`${formId}-dict`}>Diccionario (genera el código)</label>
+          {initial?.code ? (
+            <input id={`${formId}-dict`} className="input" value={`${dictionary.find((d) => d.id === initial.dictionary_id)?.name ?? ''} · ${initial.code}`} disabled />
+          ) : (
+            <select id={`${formId}-dict`} className="input" value={dict} onChange={(e) => setDict(e.target.value)}>
+              <option value="">Sin clasificar (todavía sin código)</option>
+              {dictionary.map((d) => <option key={d.id} value={d.id}>{d.name} · {d.prefix}-</option>)}
+            </select>
+          )}
+        </div>
+        <div>
+          <label className="f" htmlFor={`${formId}-sup`}>Proveedor</label>
+          <select id={`${formId}-sup`} className="input" value={supplier} onChange={(e) => setSupplier(e.target.value)}>
+            <option value="">Sin proveedor</option>
+            {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </div>
         <div><label className="f" htmlFor={`${formId}-brand`}>Marca</label><input id={`${formId}-brand`} className="input" value={brand} onChange={(e) => setBrand(e.target.value)} /></div>
         <div>
           <label className="f" htmlFor={`${formId}-shelf`}>Estantería</label>

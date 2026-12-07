@@ -9,11 +9,16 @@ declare
   n integer;
   t text;
   k uuid;
+  d1 uuid;
 begin
-  -- 1. alta de producto: código REP-xxxx, stock 0 y "sin contar"
+  -- 1. alta de producto: sin clasificar no tiene código; stock 0 y "sin contar"
   r := upsert_product(null, '{"name":"Bujía NGK BKR6E","brand":"NGK","price":5400,"cost":3100,"shelf":"C-1"}');
   v_id := (r->>'id')::uuid;
-  assert r->>'code' ~ '^REP-[0-9]{4,}$', 'el código debe tener formato REP-0001: ' || (r->>'code');
+  assert r->>'code' is null, 'sin diccionario todavía no hay código';
+  d1 := save_dictionary_entry(null, 'Bujías', 'BU');
+  perform assign_dictionary(array[v_id], d1);
+  r := to_jsonb((select p from products p where id = v_id));
+  assert r->>'code' = 'BU-001', 'el primer código de la entrada es BU-001: ' || coalesce(r->>'code', 'null');
   assert (r->>'stock')::int = 0, 'el stock inicial es 0';
   assert (r->>'counted_at') is null, 'el producto nuevo está sin contar';
 
@@ -245,3 +250,91 @@ begin
   assert (select count(*) from verify_stock()) = 0;
   raise exception 'TESTS_OK: medida y equivalencias';
 end $test$;
+
+-- Diccionario, proveedores e importación de catálogos grandes.
+do $test$
+declare
+  r jsonb;
+  d1 uuid; d2 uuid; sup uuid; sup2 uuid;
+  n integer;
+  v_p products;
+  v_t0 timestamptz;
+begin
+  -- diccionario: prefijo + número propio de cada entrada, sin tope de 3 dígitos
+  d1 := save_dictionary_entry(null, 'Correa elástica', 'ce');
+  d2 := save_dictionary_entry(null, 'Amortiguadores', 'AMO');
+  begin perform save_dictionary_entry(null, 'otra', 'CE'); raise exception 'debió fallar prefijo repetido';
+  exception when unique_violation then assert sqlerrm like 'Ese prefijo%', sqlerrm; end;
+  begin perform save_dictionary_entry(null, 'correa ELÁSTICA'::text, 'XX'); exception when unique_violation then null; end;
+  begin perform save_dictionary_entry(null, 'Malo', 'A'); raise exception 'debió fallar prefijo corto';
+  exception when others then assert sqlerrm like 'El prefijo%', sqlerrm; end;
+
+  -- proveedor: se crea una vez (sin distinguir mayúsculas)
+  sup := ensure_supplier('Arcore');
+  assert ensure_supplier('  arcore ') = sup, 'mismo proveedor';
+  sup2 := ensure_supplier('Otro');
+
+  -- importación de una lista de proveedor: costo, proveedor, tipo y misma descripción con otro código
+  r := import_products(gen_random_uuid(), '[
+    {"row":2,"name":"DEP.REFRIG.REN.K4M","brand":"Calorstat","internal_ref":"ET0132C1","cost":34069.4,"part_type":"Deposito refrigerante"},
+    {"row":3,"name":"DEP.REFRIG.REN.K4M · ET0132C2","brand":"Calorstat","internal_ref":"ET0132C2","cost":33317.66,"part_type":"Deposito refrigerante"},
+    {"row":4,"name":"Correa A","brand":"Dayco","internal_ref":"K1","cost":100,"dictionary":"correa elastica"},
+    {"row":5,"name":"Correa B","brand":"Dayco","internal_ref":"K2","cost":200,"dictionary":"correa elastica"},
+    {"row":6,"name":"Correa C","brand":"Dayco","internal_ref":"K3","cost":300,"dictionary":"no existe"}
+  ]'::jsonb, true, sup);
+  assert (r->>'created')::int = 5 and jsonb_array_length(r->'errors') = 0, 'se crean 5: ' || r::text;
+  assert (select count(*) from products where supplier_id = sup) = 5, 'todos con proveedor';
+  assert (select code from products where internal_ref = 'K1') = 'CE-001', 'primer código del diccionario';
+  assert (select code from products where internal_ref = 'K2') = 'CE-002', 'segundo código';
+  assert (select code from products where internal_ref = 'K3') is null, 'entrada inexistente: queda sin clasificar';
+  assert (select code from products where internal_ref = 'ET0132C1') is null, 'sin diccionario no hay código';
+
+  -- volver a importar: se reconoce por proveedor + código (aunque cambie la descripción) y actualiza el costo
+  r := import_products(gen_random_uuid(), '[
+    {"row":2,"name":"DEP.REFRIG.REN.K4M NUEVO NOMBRE","brand":"Calorstat","internal_ref":"et0132c1","cost":40000},
+    {"row":3,"name":"DEP.REFRIG.REN.K4M · ET0132C2","brand":"Calorstat","internal_ref":"ET0132C2","cost":33317.66}
+  ]'::jsonb, true, sup);
+  assert (r->>'created')::int = 0 and (r->>'updated')::int = 1 and (r->>'unchanged')::int = 1, 'reimportar: ' || r::text;
+  assert (select cost from products where internal_ref ilike 'ET0132C1') = 40000, 'costo actualizado';
+  assert (select count(*) from products where internal_ref ilike 'ET0132C1') = 1, 'no duplica';
+
+  -- un producto que ya tiene proveedor no se lo saca otra lista
+  r := import_products(gen_random_uuid(), '[{"row":2,"name":"Correa A","brand":"Dayco","cost":150}]'::jsonb, true, sup2);
+  assert (select supplier_id from products where internal_ref = 'K1') = sup, 'sigue con su proveedor';
+
+  -- una clasificación posterior no se puede cambiar (la etiqueta ya puede estar impresa)
+  begin
+    update products set dictionary_id = d2 where internal_ref = 'K1';
+    raise exception 'debió fallar el cambio de diccionario';
+  exception when others then assert sqlerrm like 'Este producto ya tiene su código%', sqlerrm; end;
+  begin
+    update products set code = 'ZZ-999' where internal_ref = 'K1';
+  exception when others then null; end;
+  assert (select code from products where internal_ref = 'K1') = 'CE-001', 'el código no se pisa';
+  begin perform save_dictionary_entry(d1, 'Correa elástica', 'XY'); raise exception 'debió fallar cambio de prefijo';
+  exception when others then assert sqlerrm like 'No se puede cambiar el prefijo%', sqlerrm; end;
+
+  -- clasificar de a varios: los que ya tienen código se saltean
+  r := assign_dictionary((select array_agg(id) from products where supplier_id = sup), d2);
+  assert (r->>'assigned')::int = 3 and (r->>'skipped')::int = 2, 'clasificación en lote: ' || r::text;
+  assert (select string_agg(code, ',' order by code) from products where code like 'AMO-%') = 'AMO-001,AMO-002,AMO-003', 'numeración correlativa';
+
+  -- filtros de la lista
+  select count(*) into n from search_products('', 'all', null, 'name', 'asc', 100, 0, false, sup::text, null); assert n = 5, 'filtra por proveedor: ' || n;
+  select count(*) into n from search_products('', 'all', null, 'name', 'asc', 100, 0, false, '-', null); assert n = 0, 'sin proveedor';
+  select count(*) into n from search_products('', 'all', null, 'name', 'asc', 100, 0, false, null, d1::text); assert n = 2, 'filtra por diccionario: ' || n;
+  select count(*) into n from search_products('', 'all', null, 'name', 'asc', 100, 0, false, null, '-'); assert n = 0, 'sin clasificar';
+  assert (select supplier from search_products('k1') limit 1) = 'Arcore', 'trae el nombre del proveedor';
+  select count(*) into n from search_products('et0132c1') where exact; assert n = 1, 'busca por código del proveedor (exacto)';
+
+  -- rendimiento: una tanda de 300 filas nuevas tiene que entrar bien por debajo del límite de 8 s de la API
+  v_t0 := clock_timestamp();
+  r := import_products(gen_random_uuid(), (
+    select jsonb_agg(jsonb_build_object('row', g, 'name', 'PRODUCTO DE PRUEBA ' || g, 'brand', 'Mahle', 'internal_ref', 'T' || g, 'cost', g))
+      from generate_series(1, 300) g), true, sup);
+  assert (r->>'created')::int = 300, 'tanda de 300: ' || r::text;
+  assert clock_timestamp() - v_t0 < interval '5 seconds', 'la tanda tardó ' || (clock_timestamp() - v_t0)::text;
+
+  raise exception 'TESTS_OK: diccionario y proveedores';
+end
+$test$;

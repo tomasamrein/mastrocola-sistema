@@ -9,10 +9,11 @@ import { Icon } from '@/ui/icons'
 import { useToast } from '@/ui/Toast'
 import { searchProducts, type ProductRow, type SortKey, type StatusFilter, type StockFilters } from './api'
 import { DeleteModal } from './DeleteModal'
+import { AssignDictionaryModal, DictionaryModal } from './DictionaryModal'
 import { ImportModal } from './ImportModal'
 import { LabelsModal } from './LabelsModal'
 import { NewProductModal, ProductModal } from './ProductModal'
-import { useProducts, useShelves, useSummary } from './hooks'
+import { useDictionary, useProducts, useShelves, useSummary, useSuppliers } from './hooks'
 import { StatusBadge } from './status'
 
 const VALID_STATUS: StatusFilter[] = ['all', 'uncounted', 'out', 'low', 'alert', 'ok', 'archived']
@@ -33,13 +34,17 @@ export function StockPage() {
   const [dir, setDir] = useState<'asc' | 'desc'>('asc')
   const [selected, setSelected] = useState<Map<string, ProductRow>>(new Map())
   const [openId, setOpenId] = useState<string | null>(null)
-  const [modal, setModal] = useState<null | 'nuevo' | 'importar' | 'etiquetas' | 'eliminar'>(null)
+  const [supplier, setSupplier] = useState('')
+  const [dictionaryId, setDictionaryId] = useState('')
+  const [modal, setModal] = useState<null | 'nuevo' | 'importar' | 'etiquetas' | 'eliminar' | 'diccionario' | 'clasificar'>(null)
 
   const dq = useDebounced(q, 200)
-  const filters = useMemo<StockFilters>(() => ({ q: normalizeScan(dq), status, shelf, sort, dir }), [dq, status, shelf, sort, dir])
+  const filters = useMemo<StockFilters>(() => ({ q: normalizeScan(dq), status, shelf, supplier, dictionary: dictionaryId, sort, dir }), [dq, status, shelf, supplier, dictionaryId, sort, dir])
   const { data, isLoading, error, fetchNextPage, hasNextPage, isFetchingNextPage } = useProducts(filters)
   const { data: summary } = useSummary()
   const { data: shelves = [] } = useShelves()
+  const { data: suppliers = [] } = useSuppliers()
+  const { data: dictionary = [] } = useDictionary()
 
   const rows = useMemo(() => data?.pages.flatMap((p) => p.rows) ?? [], [data])
   const total = data?.pages[0]?.total ?? 0
@@ -70,7 +75,7 @@ export function StockPage() {
     const code = normalizeScan(q)
     if (!code) return
     try {
-      const r = await searchProducts({ q: code, status: 'all', shelf: '', sort: 'name', dir: 'asc' }, 0, 5)
+      const r = await searchProducts({ q: code, status: 'all', shelf: '', supplier: '', dictionary: '', sort: 'name', dir: 'asc' }, 0, 5)
       const hit = r.rows.find((x) => x.exact) ?? (r.rows.length === 1 ? r.rows[0] : undefined)
       if (hit) { beep(); setOpenId(hit.id); setQ('') }
       else if (!r.rows.length) toast(`No encontramos “${code}”`, 'warn')
@@ -112,12 +117,22 @@ export function StockPage() {
             <Icon name="search" />
             <input ref={searchRef} className="input" value={q} onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void onEnter() } }}
-              placeholder="Buscar por nombre, marca, código de barras o estantería" autoComplete="off" aria-label="Buscar repuesto" />
+              placeholder="Buscar por nombre, marca, código (propio, de fábrica o del proveedor) o estantería" autoComplete="off" aria-label="Buscar repuesto" />
           </div>
           <select className="input" style={{ width: 'auto' }} value={shelf} onChange={(e) => setShelf(e.target.value)} aria-label="Filtrar por estantería">
             <option value="">Todas las estanterías</option>
             <option value="-">Sin ubicación</option>
             {shelves.map((s) => <option key={s.code} value={s.code}>{s.code} · {s.name}</option>)}
+          </select>
+          <select className="input" style={{ width: 'auto' }} value={dictionaryId} onChange={(e) => setDictionaryId(e.target.value)} aria-label="Filtrar por diccionario">
+            <option value="">Todo el diccionario</option>
+            <option value="-">Sin clasificar</option>
+            {dictionary.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.products.toLocaleString('es-AR')})</option>)}
+          </select>
+          <select className="input" style={{ width: 'auto' }} value={supplier} onChange={(e) => setSupplier(e.target.value)} aria-label="Filtrar por proveedor">
+            <option value="">Todos los proveedores</option>
+            <option value="-">Sin proveedor</option>
+            {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.products.toLocaleString('es-AR')})</option>)}
           </select>
           <button className="btn" onClick={() => setModal('importar')}><Icon name="upload" />Importar Excel</button>
           <button className="btn primary" onClick={() => setModal('nuevo')}><Icon name="plus" />Nuevo producto</button>
@@ -129,9 +144,12 @@ export function StockPage() {
             ))}
           </div>
           <span className="sp" />
+          <button className="btn sm" onClick={() => setModal('diccionario')}><Icon name="tag" />Diccionario</button>
+          <button className="btn sm" onClick={() => navigate('/stock/codigos')}><Icon name="scan" />Cargar códigos de barras</button>
           <button className="btn sm" onClick={() => navigate('/stock/conteo')}><Icon name="scan" />Contar stock</button>
           <button className="btn sm" onClick={() => navigate('/stock/ingreso')}><Icon name="plus" />Ingreso masivo</button>
           <button className="btn sm" onClick={() => setModal('etiquetas')} disabled={!total}><Icon name="tag" />Etiquetas{selected.size ? ` (${selected.size})` : ''}</button>
+          {selected.size > 0 && <button className="btn sm" onClick={() => setModal('clasificar')}>Clasificar ({selected.size})</button>}
           {selected.size > 0 && <button className="btn sm danger" onClick={() => setModal('eliminar')}>Eliminar ({selected.size})</button>}
         </div>
 
@@ -153,8 +171,8 @@ export function StockPage() {
               {rows.map((p) => (
                 <tr key={p.id} data-a tabIndex={0} onClick={() => setOpenId(p.id)} onKeyDown={(e) => { if (e.key === 'Enter') setOpenId(p.id) }}>
                   <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Elegir ${p.name}`} checked={selected.has(p.id)} onChange={(e) => toggle(p, e.target.checked)} /></td>
-                  <td className="hs"><span className="tag">{p.code}</span></td>
-                  <td><span className="pname">{p.name}</span><span className="psub">{p.brand ?? '—'}</span></td>
+                  <td className="hs">{p.code ? <span className="tag">{p.code}</span> : <span className="muted" title="Sin clasificar en el diccionario">—</span>}</td>
+                  <td><span className="pname">{p.name}</span><span className="psub">{[p.brand, p.internal_ref, p.supplier].filter(Boolean).join(' · ') || '—'}</span></td>
                   <td>{p.shelf ? <span className="tag">{p.shelf}</span> : <span className="muted">—</span>}</td>
                   <td className="r num"><b>{p.counted ? p.stock : '—'}</b></td>
                   <td className="r num muted hs">{p.min_stock}</td>
@@ -187,6 +205,8 @@ export function StockPage() {
       <ProductModal key={openId ?? 'none'} id={openId} onClose={() => setOpenId(null)} onDeleted={(id) => setSelected((m) => { const n = new Map(m); n.delete(id); return n })} />
       <DeleteModal open={modal === 'eliminar'} onClose={() => setModal(null)} items={[...selected.values()]} onDone={() => setSelected(new Map())} />
       <NewProductModal open={modal === 'nuevo'} onClose={() => setModal(null)} onCreated={(id) => setOpenId(id)} />
+      <DictionaryModal open={modal === 'diccionario'} onClose={() => setModal(null)} />
+      <AssignDictionaryModal open={modal === 'clasificar'} onClose={() => setModal(null)} items={[...selected.values()]} onDone={() => setSelected(new Map())} />
       <ImportModal open={modal === 'importar'} onClose={() => setModal(null)} />
       <LabelsModal open={modal === 'etiquetas'} onClose={() => setModal(null)} selected={[...selected.values()]} filters={filters} />
     </div>
