@@ -124,3 +124,36 @@ describe('planilla de cojinetes (código + medida, sin columna de nombre)', () =
     expect(dd.guessed).toBe(true)
   })
 })
+
+describe('listas de proveedores (CSV)', () => {
+  const csv: Cell[][] = [
+    ['Marca', 'Codigo', 'Supermedida', 'Descripcion', 'Precio', 'Codigo comercial', 'Marca comercial', 'SubRubro'],
+    ['AA', 'EF1751', '020', 'ARBOL LEV.REN.CLIO', '104806.09', 'EF1751 020', 'AA', 'Arbol auxiliar'],
+    ['7H', 'ET0132C1', '', 'DEP.REFRIG.REN.K4M', '34069.4', 'ET0132C1', 'Calorstat by Vernet', 'Deposito refrigerante'],
+    ['7H', 'ET0132C2', '', 'DEP.REFRIG.REN.K4M', '33317.66', 'ET0132C2', 'Calorstat by Vernet', 'Deposito refrigerante'],
+    ['7H', 'ET0132C2', '', 'DEP.REFRIG.REN.K4M', '33317.66', 'ET0132C2', 'Calorstat by Vernet', 'Deposito refrigerante'],
+  ]
+  const d = detectColumns(csv)
+  it('prefiere "Código comercial" y "Marca comercial", y toma el SubRubro como tipo', () => {
+    expect(d.mapping).toMatchObject({ internal_ref: 5, brand: 6, name: 3, price: 4, part_type: 7 })
+    expect(d.mapping.measure).toBeNull()
+  })
+  it('mismo nombre y marca con otro código: dos productos; igual código: se unifica', () => {
+    const rows = buildRows(csv, d.headerRow, d.mapping)
+    expect(rows.map((r) => r.name)).toEqual([
+      'ARBOL LEV.REN.CLIO', 'DEP.REFRIG.REN.K4M', 'DEP.REFRIG.REN.K4M · ET0132C2', 'DEP.REFRIG.REN.K4M · ET0132C2',
+    ])
+    expect(rows[1]!.issues).toEqual([])
+    expect(rows[3]!.issues[0]!.message).toMatch(/Repetido/)
+    expect(rows[0]).toMatchObject({ internal_ref: 'EF1751 020', brand: 'AA', price: 104806.09, part_type: 'arbol auxiliar' })
+  })
+  it('avisa si la entrada del diccionario no existe', () => {
+    const sheet: Cell[][] = [['Producto', 'Precio', 'Diccionario'], ['Correa 1', 10, 'Correa elástica'], ['Correa 2', 10, 'Otra cosa']]
+    const m = detectColumns(sheet)
+    expect(m.mapping.dictionary).toBe(2)
+    const rows = buildRows(sheet, m.headerRow, m.mapping, { dictionary: new Set(['correa elastica']) })
+    expect(rows[0]!.issues).toEqual([])
+    expect(rows[1]!.issues[0]!.message).toMatch(/no está en el diccionario/)
+    expect(toPayload(rows)[0]!.dictionary).toBe('Correa elástica')
+  })
+})

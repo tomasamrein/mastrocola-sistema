@@ -6,7 +6,8 @@ export type SortKey = 'name' | 'code' | 'shelf' | 'stock' | 'price' | 'margin' |
 
 export interface ProductRow {
   id: string
-  code: string
+  /** null hasta que el producto se clasifica en el diccionario */
+  code: string | null
   ean: string | null
   internal_ref: string | null
   name: string
@@ -21,12 +22,18 @@ export interface ProductRow {
   active: boolean
   exact: boolean
   total_count: number
+  supplier: string | null
+  dictionary: string | null
 }
 
 export interface StockFilters {
   q: string
   status: StatusFilter
   shelf: string
+  /** id del proveedor, '-' = sin proveedor, '' = todos */
+  supplier: string
+  /** id de la entrada del diccionario, '-' = sin clasificar, '' = todas */
+  dictionary: string
   sort: SortKey
   dir: 'asc' | 'desc'
 }
@@ -46,7 +53,9 @@ export interface Shelf { code: string; aisle: string; name: string; active: bool
 
 export interface ProductFull {
   id: string
-  code: string
+  code: string | null
+  supplier_id: string | null
+  dictionary_id: string | null
   ean: string | null
   internal_ref: string | null
   name: string
@@ -87,11 +96,14 @@ export interface ProductInput {
   /** '' = no aplica · '0' = STD · '0.25'… */
   measure_mm: string
   equiv_code: string
+  supplier_id: string
+  /** solo sirve mientras el producto no tiene código: al elegirla se genera (CE-001) */
+  dictionary_id: string
 }
 
 export interface Equivalent {
   id: string
-  code: string
+  code: string | null
   name: string
   brand: string | null
   internal_ref: string | null
@@ -113,7 +125,7 @@ export interface ImportResult {
 export interface AdjustResult {
   changed: number
   unchanged: number
-  items: { product_id: string; code: string; name: string; before: number; after: number; diff: number }[]
+  items: { product_id: string; code: string | null; name: string; before: number; after: number; diff: number }[]
 }
 
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -126,7 +138,9 @@ export async function searchProducts(f: StockFilters, offset: number, limit = 10
     await supabase.rpc('search_products', {
       p_q: f.q,
       p_status: f.status,
-      p_shelf: f.shelf || undefined,
+      p_shelf: f.shelf || null,
+      p_supplier: f.supplier || null,
+      p_dictionary: f.dictionary || null,
       p_sort: f.sort,
       p_dir: f.dir,
       p_limit: limit,
@@ -147,7 +161,7 @@ export async function listShelves(): Promise<Shelf[]> {
 
 export async function getProduct(id: string): Promise<ProductFull> {
   return unwrap(
-    await supabase.from('products').select('id,code,ean,internal_ref,name,brand,shelf,min_stock,cost,price,stock,counted_at,active,part_type,vehicle,measure_mm,equiv_code').eq('id', id).single(),
+    await supabase.from('products').select('id,code,ean,internal_ref,name,brand,shelf,min_stock,cost,price,stock,counted_at,active,part_type,vehicle,measure_mm,equiv_code,supplier_id,dictionary_id').eq('id', id).single(),
   ) as ProductFull
 }
 
@@ -163,28 +177,59 @@ export async function getMovements(productId: string): Promise<Movement[]> {
 }
 
 export async function saveProduct(id: string | null, d: ProductInput): Promise<ProductFull> {
+  const { dictionary_id, ...rest } = d
   const data = {
-    ...d,
+    ...rest,
     shelf: d.shelf || null, brand: d.brand || null, ean: d.ean || null, internal_ref: d.internal_ref || null,
-    part_type: d.part_type || null, vehicle: d.vehicle || null, equiv_code: d.equiv_code || null,
+    part_type: d.part_type || null, vehicle: d.vehicle || null, equiv_code: d.equiv_code || null, supplier_id: d.supplier_id || null,
     measure_mm: d.measure_mm === '' ? null : Number(d.measure_mm),
   }
-  return unwrap(await supabase.rpc('upsert_product', { p_id: id, p_data: data })) as ProductFull
+  const saved = unwrap(await supabase.rpc('upsert_product', { p_id: id, p_data: data })) as ProductFull
+  if (dictionary_id && !saved.code) {
+    await assignDictionary([saved.id], dictionary_id)
+    return getProduct(saved.id)
+  }
+  return saved
 }
 
 export async function adjustStock(key: string, items: { product_id: string; new_qty: number }[], reason: string): Promise<AdjustResult> {
   return unwrap(await supabase.rpc('adjust_stock', { p_key: key, p_items: items, p_reason: reason })) as AdjustResult
 }
 
-export async function importProducts(key: string, rows: unknown[], updatePrices: boolean): Promise<ImportResult> {
-  return unwrap(await supabase.rpc('import_products', { p_key: key, p_rows: rows as never, p_update_prices: updatePrices })) as ImportResult
+export async function importProducts(key: string, rows: unknown[], updatePrices: boolean, supplierId: string | null): Promise<ImportResult> {
+  return unwrap(await supabase.rpc('import_products', { p_key: key, p_rows: rows as never, p_update_prices: updatePrices, p_supplier_id: supplierId })) as ImportResult
+}
+
+export interface Supplier { id: string; name: string; products: number }
+export interface DictionaryEntry { id: string; name: string; prefix: string; products: number; coded: number }
+
+export async function listSuppliers(): Promise<Supplier[]> {
+  return unwrap(await supabase.rpc('list_suppliers')) as Supplier[]
+}
+
+/** Devuelve el proveedor con ese nombre o lo crea. */
+export async function ensureSupplier(name: string): Promise<string> {
+  return unwrap(await supabase.rpc('ensure_supplier', { p_name: name })) as string
+}
+
+export async function listDictionary(): Promise<DictionaryEntry[]> {
+  return unwrap(await supabase.rpc('list_dictionary')) as DictionaryEntry[]
+}
+
+export async function saveDictionaryEntry(id: string | null, name: string, prefix: string): Promise<string> {
+  return unwrap(await supabase.rpc('save_dictionary_entry', { p_id: id, p_name: name, p_prefix: prefix })) as string
+}
+
+/** Clasifica productos sin código: cada uno recibe el siguiente número de la entrada (CE-001, CE-002…). */
+export async function assignDictionary(ids: string[], dictionaryId: string): Promise<{ assigned: number; skipped: number }> {
+  return unwrap(await supabase.rpc('assign_dictionary', { p_ids: ids, p_dictionary: dictionaryId })) as { assigned: number; skipped: number }
 }
 
 export interface ReceiveResult {
   number: string
   products: number
   units: number
-  items: { product_id: string; code: string; name: string; before: number; after: number }[]
+  items: { product_id: string; code: string | null; name: string; before: number; after: number }[]
 }
 
 export async function receiveGoods(key: string, items: { product_id: string; qty: number }[], note: string): Promise<ReceiveResult> {

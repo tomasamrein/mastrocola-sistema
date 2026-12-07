@@ -12,7 +12,7 @@ import { adjustStock, restoreProduct, saveProduct, type Movement } from './api'
 import { DeleteModal } from './DeleteModal'
 import { Label } from './Label'
 import { ProductForm } from './ProductForm'
-import { useEquivalents, useMovements, useProduct, useRefreshStock, useShelves } from './hooks'
+import { useDictionary, useEquivalents, useMovements, useProduct, useRefreshStock, useShelves, useSuppliers } from './hooks'
 import { StatusBadge, statusOf } from './status'
 
 const MOVE_LABEL: Record<Movement['type'], [string, string]> = {
@@ -29,6 +29,8 @@ export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id:
   const { data: moves } = useMovements(id, tab === 'mov')
   const { data: equivalents = [] } = useEquivalents(id)
   const { data: shelves = [] } = useShelves()
+  const { data: suppliers = [] } = useSuppliers()
+  const { data: dictionary = [] } = useDictionary()
   const refresh = useRefreshStock()
   const toast = useToast()
   const print = usePrint()
@@ -94,12 +96,12 @@ export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id:
       open={!!id}
       onClose={onClose}
       title={p?.name ?? 'Producto'}
-      sub={p ? <>{p.brand ?? 'Sin marca'} · <span className="mono">{p.code}</span></> : undefined}
+      sub={p ? <>{p.brand ?? 'Sin marca'} · <span className="mono">{p.code ?? 'Sin código todavía'}</span></> : undefined}
       footer={p && !p.active ? (
         <button className="btn primary" disabled={busy} onClick={() => void onRestore()}>Restaurar producto</button>
       ) : p && tab !== 'edit' ? (
         <>
-          <button className="btn" onClick={() => print(<div className="labels"><Label p={p} showPrice /></div>)}><Icon name="tag" />Imprimir etiqueta</button>
+          {p.code && <button className="btn" onClick={() => print(<div className="labels"><Label p={{ ...p, code: p.code! }} showPrice /></div>)}><Icon name="tag" />Imprimir etiqueta</button>}
           <button className="btn primary" onClick={() => setTab('edit')}><Icon name="edit" />Editar o contar</button>
         </>
       ) : undefined}
@@ -127,8 +129,12 @@ export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id:
                   <div><small>Margen</small><b className="num">{p.cost > 0 ? `${Math.round(marginPct(toCents(p.price), toCents(p.cost)))}%` : '—'}</b></div>
                 </div>
                 <div className="grid g2">
-                  <div className="bcwrap"><Barcode code={p.code} height={64} /><code>{p.code}</code></div>
+                  {p.code
+                    ? <div className="bcwrap"><Barcode code={p.code} height={64} /><code>{p.code}</code></div>
+                    : <div className="bcwrap"><span className="muted" style={{ fontSize: 12.5 }}>Sin código propio todavía. Elegí su entrada del diccionario en “Editar” y se genera (ej.: CE-001).</span></div>}
                   <div>
+                    {p.supplier_id && <div className="sumrow"><span>Proveedor</span><b>{suppliers.find((s) => s.id === p.supplier_id)?.name ?? '—'}</b></div>}
+                    {p.dictionary_id && <div className="sumrow"><span>Diccionario</span><b>{dictionary.find((d) => d.id === p.dictionary_id)?.name ?? '—'}</b></div>}
                     <div className="sumrow"><span>Costo</span><b className="num">{p.cost > 0 ? formatMoney(toCents(p.cost)) : '—'}</b></div>
                     <div className="sumrow"><span>Código del fabricante</span><b>{p.ean ?? '—'}</b></div>
                     <div className="sumrow"><span>Código interno</span><b>{p.internal_ref ?? '—'}</b></div>
@@ -147,7 +153,7 @@ export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id:
                     <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Código</th><th>Marca</th><th>Estantería</th><th className="r">Stock</th><th className="r">Precio</th></tr></thead><tbody>
                       {equivalents.map((e) => (
                         <tr key={e.id}>
-                          <td><span className="pname">{e.internal_ref ?? e.code}</span></td>
+                          <td><span className="pname">{e.internal_ref ?? e.code ?? '—'}</span></td>
                           <td>{e.brand ?? '—'}</td>
                           <td>{e.shelf ?? '—'}</td>
                           <td className="r num"><b>{e.counted ? e.stock : 'Sin contar'}</b></td>
@@ -174,7 +180,7 @@ export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id:
             ) : <div className="empty">Sin movimientos todavía.</div>)}
             {tab === 'edit' && (
               <>
-                <ProductForm formId="edit" initial={p} shelves={shelves} busy={busy} submitLabel="Guardar cambios" onSubmit={(i) => void onSave(i)} onCancel={() => setTab('res')} />
+                <ProductForm formId="edit" initial={p} shelves={shelves} suppliers={suppliers} dictionary={dictionary} busy={busy} submitLabel="Guardar cambios" onSubmit={(i) => void onSave(i)} onCancel={() => setTab('res')} />
                 <div className="card" style={{ marginTop: 16, boxShadow: 'none', background: 'var(--surface-2)' }}>
                   <h2 style={{ fontSize: 14 }}>Ajustar stock <small>Después de contar en la estantería</small></h2>
                   <div className="fgrid">
@@ -203,6 +209,8 @@ export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id:
 
 export function NewProductModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: string) => void }) {
   const { data: shelves = [] } = useShelves()
+  const { data: suppliers = [] } = useSuppliers()
+  const { data: dictionary = [] } = useDictionary()
   const refresh = useRefreshStock()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
@@ -212,7 +220,7 @@ export function NewProductModal({ open, onClose, onCreated }: { open: boolean; o
     try {
       const created = await saveProduct(null, input)
       if (stock !== null) await adjustStock(newKey(), [{ product_id: created.id, new_qty: stock }], 'Carga inicial')
-      toast(`Creamos ${created.name} (${created.code})`)
+      toast(`Creamos ${created.name}${created.code ? ` (${created.code})` : ''}`)
       refresh()
       onClose()
       onCreated(created.id)
@@ -224,8 +232,8 @@ export function NewProductModal({ open, onClose, onCreated }: { open: boolean; o
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Nuevo producto" sub="El sistema le genera el código de barras automáticamente">
-      <ProductForm formId="new" initial={null} shelves={shelves} busy={busy} askStock submitLabel="Guardar y ver etiqueta" onSubmit={(i, s) => void onSubmit(i, s)} onCancel={onClose} />
+    <Modal open={open} onClose={onClose} title="Nuevo producto" sub="Si lo clasificás en el diccionario, se genera su código de barras (ej.: CE-001)">
+      <ProductForm formId="new" initial={null} shelves={shelves} suppliers={suppliers} dictionary={dictionary} busy={busy} askStock submitLabel="Guardar y ver etiqueta" onSubmit={(i, s) => void onSubmit(i, s)} onCancel={onClose} />
     </Modal>
   )
 }

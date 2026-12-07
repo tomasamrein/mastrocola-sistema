@@ -3,23 +3,24 @@ import { looksLikeCode, normalizeScan } from './scan'
 
 describe('normalizeScan', () => {
   it('deja intacto un código bien escrito', () => {
-    expect(normalizeScan('REP-0001')).toBe('REP-0001')
+    expect(normalizeScan('CE-001')).toBe('CE-001')
   })
   it('arregla el guion que sale mal con teclado en español', () => {
-    expect(normalizeScan("REP'0001")).toBe('REP-0001')
-    expect(normalizeScan('REP_0001')).toBe('REP-0001')
-    expect(normalizeScan('rep0001')).toBe('REP-0001')
-    expect(normalizeScan('rep 0001')).toBe('REP-0001')
-    expect(normalizeScan('REP–0001')).toBe('REP-0001')
+    expect(normalizeScan("CE'001")).toBe('CE-001')
+    expect(normalizeScan('CE_001')).toBe('CE-001')
+    expect(normalizeScan('ce–001')).toBe('CE-001')
+    expect(normalizeScan("amort'12")).toBe('AMORT-012')
   })
   it('saca los asteriscos de Code 39', () => {
-    expect(normalizeScan('*REP-0001*')).toBe('REP-0001')
+    expect(normalizeScan('*CE-001*')).toBe('CE-001')
   })
   it('completa ceros y respeta códigos largos', () => {
-    expect(normalizeScan('REP-1')).toBe('REP-0001')
-    expect(normalizeScan('REP-12345')).toBe('REP-12345')
+    expect(normalizeScan('CE-1')).toBe('CE-001')
+    expect(normalizeScan('JU-1403')).toBe('JU-1403')
   })
-  it('no toca otros textos', () => {
+  it('no toca códigos de proveedor, estanterías ni otros textos', () => {
+    expect(normalizeScan('EF173')).toBe('EF173')
+    expect(normalizeScan('A-1')).toBe('A-1')
     expect(normalizeScan('  filtro de aceite ')).toBe('filtro de aceite')
     expect(normalizeScan('7791234567890')).toBe('7791234567890')
   })
@@ -27,9 +28,9 @@ describe('normalizeScan', () => {
 
 describe('looksLikeCode', () => {
   it('reconoce códigos completos', () => {
-    expect(looksLikeCode('REP-0001')).toBe(true)
+    expect(looksLikeCode('CE-001')).toBe(true)
     expect(looksLikeCode('7791234567890')).toBe(true)
     expect(looksLikeCode('filtro')).toBe(false)
-    expect(looksLikeCode('REP-')).toBe(false)
+    expect(looksLikeCode('CE-')).toBe(false)
   })
 })

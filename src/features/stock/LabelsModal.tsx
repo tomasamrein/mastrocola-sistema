@@ -4,22 +4,25 @@ import { Icon } from '@/ui/icons'
 import { Modal } from '@/ui/Modal'
 import { usePrint } from '@/ui/Print'
 import { searchProducts, type StockFilters } from './api'
-import { Label, type LabelProduct } from './Label'
+import { Label, type LabelProduct, type MaybeCodeProduct } from './Label'
 
 const BATCH = 300
+/** Sin código (todavía sin clasificar en el diccionario) no hay etiqueta posible. */
+const hasCode = <T extends { code: string | null }>(p: T): p is T & { code: string } => !!p.code
 const clampInt = (v: string, min: number, max: number) => Math.min(max, Math.max(min, Math.floor(Number(v) || min)))
 
 interface Props {
   open: boolean
   onClose: () => void
   /** productos elegidos a mano; si no hay, se cargan todos los de la lista filtrada */
-  selected: LabelProduct[]
+  selected: MaybeCodeProduct[]
   filters: StockFilters
 }
 
 export function LabelsModal({ open, onClose, selected, filters }: Props) {
   const print = usePrint()
   const [all, setAll] = useState<LabelProduct[]>([])
+  const [skipped, setSkipped] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [showPrice, setShowPrice] = useState(true)
@@ -31,20 +34,21 @@ export function LabelsModal({ open, onClose, selected, filters }: Props) {
     if (!open) return
     setBatch(0)
     setError('')
-    if (selected.length) { setAll(selected); return }
+    if (selected.length) { const ok = selected.filter(hasCode); setAll(ok); setSkipped(selected.length - ok.length); return }
     let alive = true
     setLoading(true)
     ;(async () => {
       try {
         const acc: LabelProduct[] = []
+        let none = 0
         let offset = 0
         for (;;) {
           const page = await searchProducts({ ...filters, sort: 'code', dir: 'asc' }, offset, 500)
-          acc.push(...page.rows)
+          for (const r of page.rows) { if (hasCode(r)) acc.push(r); else none++ }
           offset += page.rows.length
           if (!page.rows.length || offset >= page.total || offset >= 5000) break
         }
-        if (alive) setAll(acc)
+        if (alive) { setAll(acc); setSkipped(none) }
       } catch (e) {
         if (alive) setError(friendlyError(e))
       } finally {
@@ -83,7 +87,7 @@ export function LabelsModal({ open, onClose, selected, filters }: Props) {
     >
       {error && <div className="callout bad"><Icon name="alert" /><div>{error}</div></div>}
       {loading && <p className="muted">Preparando etiquetas…</p>}
-      {!loading && !all.length && !error && <div className="empty"><b>No hay productos para etiquetar</b>Elegí productos en la lista o cargá la planilla.</div>}
+      {!loading && !all.length && !error && <div className="empty"><b>No hay productos para etiquetar</b>{skipped > 0 ? "Los productos elegidos todavía no tienen código: clasificalos en el diccionario." : "Elegí productos en la lista o cargá la planilla."}</div>}
       {all.length > 0 && (
         <>
           <div className="fgrid" style={{ marginBottom: 12 }}>
@@ -108,6 +112,7 @@ export function LabelsModal({ open, onClose, selected, filters }: Props) {
               </select>
             )}
           </div>
+          {skipped > 0 && <div className="callout warn" style={{ marginBottom: 10 }}><Icon name="alert" /><div>{skipped} {skipped === 1 ? 'producto no tiene' : 'productos no tienen'} código todavía y no se imprimen. Clasificalos en el diccionario para generarlo.</div></div>}
           <p className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>
             {all.length} {all.length === 1 ? 'producto' : 'productos'} × {copies} = <b>{expanded.length} etiquetas</b>, en filas de {cols}. Salen con borde punteado para recortarlas.
           </p>

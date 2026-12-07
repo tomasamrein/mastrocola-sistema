@@ -27,7 +27,7 @@ export function PickProductModal({ open, onClose, onPick, barcode, initialQuery 
     if (!open) return
     let alive = true
     setLoading(true)
-    searchProducts({ q: dq, status: 'all', shelf: '', sort: 'name', dir: 'asc' }, 0, 25)
+    searchProducts({ q: dq, status: 'all', shelf: '', supplier: '', dictionary: '', sort: 'name', dir: 'asc' }, 0, 25)
       .then((r) => { if (alive) { setRows(r.rows); setError('') } })
       .catch((e) => { if (alive) setError(friendlyError(e)) })
       .finally(() => { if (alive) setLoading(false) })
@@ -53,7 +53,7 @@ export function PickProductModal({ open, onClose, onPick, barcode, initialQuery 
               onKeyDown={(e) => { if (e.key === 'Enter' && !blocked) onPick(p) }}>
               <div className="t">
                 <b>{p.name}</b>
-                <span>{p.brand ?? 'Sin marca'} · {p.code}{p.shelf ? ` · Est. ${p.shelf}` : ''} · {formatMoney(toCents(p.price))}</span>
+                <span>{p.brand ?? 'Sin marca'} · {p.code ?? p.internal_ref ?? 'sin código'}{p.supplier ? ` · ${p.supplier}` : ''}{p.shelf ? ` · Est. ${p.shelf}` : ''} · {formatMoney(toCents(p.price))}</span>
               </div>
               <span className={`badge ${p.ean ? 'b-ok' : 'b-mute'}`}>{p.ean ? 'Ya tiene código' : 'Sin código'}</span>
             </div>
