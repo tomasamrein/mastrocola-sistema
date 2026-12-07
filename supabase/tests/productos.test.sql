@@ -170,3 +170,19 @@ begin
   assert (select count(*) from verify_stock()) = 0;
   raise exception 'TESTS_OK: eliminar';
 end $test$;
+
+-- ---------------------------------------------------------------- archivados y restaurar (migración 20261207000002)
+do $test$
+declare b uuid; n int;
+begin
+  perform set_config('request.jwt.claim.sub', gen_random_uuid()::text, true);
+  b := (upsert_product(null, '{"name":"Test archivado Z","price":1}')->>'id')::uuid;
+  perform adjust_stock(gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_id', b, 'new_qty', 2)), 'x');
+  perform delete_products(array[b]);
+  select count(*) into n from search_products('Test archivado'); assert n = 0, 'oculto en la lista';
+  select count(*) into n from search_products('Test archivado','archived'); assert n = 1, 'visible en archivados';
+  perform upsert_product(b, '{"active":true}');
+  select count(*) into n from search_products('Test archivado'); assert n = 1, 'restaurado';
+  assert (select stock from products where id=b) = 2, 'stock intacto';
+  raise exception 'TESTS_OK: archivados';
+end $test$;

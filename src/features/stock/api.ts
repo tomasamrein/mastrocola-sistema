@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase'
 
 export type StatusKey = 'ok' | 'low' | 'out' | 'uncounted'
-export type StatusFilter = 'all' | 'uncounted' | 'out' | 'low' | 'alert' | 'ok'
+export type StatusFilter = 'all' | 'uncounted' | 'out' | 'low' | 'alert' | 'ok' | 'archived'
 export type SortKey = 'name' | 'code' | 'shelf' | 'stock' | 'price' | 'margin' | 'status'
 
 export interface ProductRow {
@@ -168,4 +168,8 @@ export interface DeleteResult { deleted: number; archived: number }
 /** Sin historial se elimina; con historial (conteos, ingresos, ventas) se archiva y el historial queda. */
 export async function deleteProducts(ids: string[]): Promise<DeleteResult> {
   return unwrap(await supabase.rpc('delete_products', { p_ids: ids })) as DeleteResult
+}
+
+export async function restoreProduct(id: string): Promise<void> {
+  unwrap(await supabase.rpc('upsert_product', { p_id: id, p_data: { active: true } }))
 }

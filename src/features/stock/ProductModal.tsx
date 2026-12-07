@@ -7,7 +7,7 @@ import { Icon } from '@/ui/icons'
 import { Modal } from '@/ui/Modal'
 import { usePrint } from '@/ui/Print'
 import { useToast } from '@/ui/Toast'
-import { adjustStock, saveProduct, type Movement } from './api'
+import { adjustStock, restoreProduct, saveProduct, type Movement } from './api'
 import { DeleteModal } from './DeleteModal'
 import { Label } from './Label'
 import { ProductForm } from './ProductForm'
@@ -53,6 +53,21 @@ export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id:
     }
   }
 
+  async function onRestore() {
+    if (!p) return
+    setBusy(true)
+    try {
+      await restoreProduct(p.id)
+      toast('Producto restaurado')
+      refresh()
+      onClose()
+    } catch (e) {
+      toast(friendlyError(e), 'bad')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function onAdjust() {
     if (!p) return
     const n = Number(count)
@@ -78,7 +93,9 @@ export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id:
       onClose={onClose}
       title={p?.name ?? 'Producto'}
       sub={p ? <>{p.brand ?? 'Sin marca'} · <span className="mono">{p.code}</span></> : undefined}
-      footer={p && tab !== 'edit' ? (
+      footer={p && !p.active ? (
+        <button className="btn primary" disabled={busy} onClick={() => void onRestore()}>Restaurar producto</button>
+      ) : p && tab !== 'edit' ? (
         <>
           <button className="btn" onClick={() => print(<div className="labels"><Label p={p} showPrice /></div>)}><Icon name="tag" />Imprimir etiqueta</button>
           <button className="btn primary" onClick={() => setTab('edit')}><Icon name="edit" />Editar o contar</button>
@@ -95,6 +112,7 @@ export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id:
           <div style={{ marginTop: 14 }}>
             {tab === 'res' && (
               <>
+                {!p.active && <div className="callout warn" style={{ marginBottom: 12 }}><Icon name="alert" /><div>Este producto está archivado: no aparece en la lista ni en los totales. Su historial se conserva. Para volver a usarlo, restauralo.</div></div>}
                 <div className="row" style={{ marginBottom: 6 }}>
                   <StatusBadge status={statusOf(p)} />
                   <span className="tag">{p.shelf ? `Estantería ${p.shelf}` : 'Sin ubicación'}</span>

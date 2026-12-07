@@ -15,7 +15,7 @@ import { NewProductModal, ProductModal } from './ProductModal'
 import { useProducts, useShelves, useSummary } from './hooks'
 import { StatusBadge } from './status'
 
-const VALID_STATUS: StatusFilter[] = ['all', 'uncounted', 'out', 'low', 'alert', 'ok']
+const VALID_STATUS: StatusFilter[] = ['all', 'uncounted', 'out', 'low', 'alert', 'ok', 'archived']
 
 export function StockPage() {
   const navigate = useNavigate()
@@ -100,6 +100,7 @@ export function StockPage() {
     ['uncounted', 'Sin contar', summary?.uncounted],
     ['low', 'Stock bajo', summary?.low_count],
     ['out', 'Sin stock', summary?.out_count],
+    ['archived', 'Archivados', undefined],
   ]
 
   return (
@@ -124,7 +125,7 @@ export function StockPage() {
         <div className="row" style={{ marginBottom: 8 }}>
           <div className="chips">
             {chips.map(([k, l, n]) => (
-              <button key={k} className="chip" aria-pressed={status === k} onClick={() => setStatus(k)}>{l}<span className="n">{n ?? '…'}</span></button>
+              <button key={k} className="chip" aria-pressed={status === k} onClick={() => setStatus(k)}>{l}{k !== 'archived' && <span className="n">{n ?? '…'}</span>}</button>
             ))}
           </div>
           <span className="sp" />
@@ -159,7 +160,7 @@ export function StockPage() {
                   <td className="r num muted hs">{p.min_stock}</td>
                   <td className="r num">{formatMoney(toCents(p.price))}</td>
                   <td className="r num muted hs">{p.cost > 0 && p.price > 0 ? `${Math.round(marginPct(toCents(p.price), toCents(p.cost)))}%` : '—'}</td>
-                  <td><StatusBadge status={p.status} /></td>
+                  <td>{p.active ? <StatusBadge status={p.status} /> : <span className="badge b-mute">Archivado</span>}</td>
                 </tr>
               ))}
               {!rows.length && !isLoading && (
@@ -167,7 +168,7 @@ export function StockPage() {
                   <div className="empty">
                     {summary && summary.total === 0
                       ? <><b>Todavía no hay productos</b>Importá la planilla de Excel o creá el primero.</>
-                      : <><b>No hay productos con ese filtro</b>Probá con otra búsqueda o limpiá los filtros.</>}
+                      : <><b>{status === 'archived' ? 'No hay productos archivados' : 'No hay productos con ese filtro'}</b>{status === 'archived' ? 'Acá aparecen los productos que eliminaste y tenían historial.' : 'Probá con otra búsqueda o limpiá los filtros.'}</>}
                   </div>
                 </td></tr>
               )}
