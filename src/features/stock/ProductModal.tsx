@@ -8,6 +8,7 @@ import { Modal } from '@/ui/Modal'
 import { usePrint } from '@/ui/Print'
 import { useToast } from '@/ui/Toast'
 import { adjustStock, saveProduct, type Movement } from './api'
+import { DeleteModal } from './DeleteModal'
 import { Label } from './Label'
 import { ProductForm } from './ProductForm'
 import { useMovements, useProduct, useRefreshStock, useShelves } from './hooks'
@@ -21,7 +22,7 @@ const fmtDate = (iso: string) =>
 
 type Tab = 'res' | 'mov' | 'edit'
 
-export function ProductModal({ id, onClose, startTab = 'res' }: { id: string | null; onClose: () => void; startTab?: Tab }) {
+export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id: string | null; onClose: () => void; onDeleted?: (id: string) => void; startTab?: Tab }) {
   const [tab, setTab] = useState<Tab>(startTab)
   const { data: p, isLoading } = useProduct(id)
   const { data: moves } = useMovements(id, tab === 'mov')
@@ -33,6 +34,7 @@ export function ProductModal({ id, onClose, startTab = 'res' }: { id: string | n
   const [count, setCount] = useState('')
   const [why, setWhy] = useState('Conteo de estantería')
   const [adjKey, setAdjKey] = useState(newKey)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const shelfName = p?.shelf ? shelves.find((s) => s.code === p.shelf)?.name : null
 
@@ -142,6 +144,11 @@ export function ProductModal({ id, onClose, startTab = 'res' }: { id: string | n
                   </div>
                   <button className="btn" style={{ marginTop: 12 }} disabled={busy} onClick={() => void onAdjust()}>Aplicar ajuste</button>
                 </div>
+                <div className="row" style={{ marginTop: 16 }}>
+                  <span className="sp" />
+                  <button className="btn sm danger" disabled={busy} onClick={() => setConfirmDelete(true)}>Eliminar producto</button>
+                </div>
+                <DeleteModal open={confirmDelete} onClose={() => setConfirmDelete(false)} items={[{ id: p.id, name: p.name }]} onDone={() => { onDeleted?.(p.id); onClose() }} />
               </>
             )}
           </div>

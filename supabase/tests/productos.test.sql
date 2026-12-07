@@ -152,3 +152,21 @@ begin
   assert (select count(*) from verify_stock()) = 0, 'el libro cuadra';
   raise exception 'TESTS_OK: ingreso';
 end $test$;
+
+-- ---------------------------------------------------------------- eliminar productos (migración 20261207000001)
+do $test$
+declare a uuid; b uuid; r jsonb;
+begin
+  perform set_config('request.jwt.claim.sub', gen_random_uuid()::text, true);
+  a := (upsert_product(null, '{"name":"Test borrar A","price":1}')->>'id')::uuid;
+  b := (upsert_product(null, '{"name":"Test borrar B","price":1}')->>'id')::uuid;
+  perform adjust_stock(gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_id', b, 'new_qty', 3)), 'x');
+  r := delete_products(array[a, b, a]);
+  assert (r->>'deleted')::int = 1 and (r->>'archived')::int = 1, r::text;
+  assert not exists (select 1 from products where id = a), 'sin historia: se borra';
+  assert (select active from products where id = b) = false, 'con historia: se archiva';
+  assert (select count(*) from stock_movements where product_id = b) = 1, 'historial intacto';
+  assert (select count(*) from search_products('Test borrar')) = 0, 'no aparece en la lista';
+  assert (select count(*) from verify_stock()) = 0;
+  raise exception 'TESTS_OK: eliminar';
+end $test$;

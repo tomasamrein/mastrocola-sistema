@@ -162,3 +162,10 @@ export async function receiveGoods(key: string, items: { product_id: string; qty
 export async function linkBarcode(productId: string, ean: string): Promise<void> {
   unwrap(await supabase.rpc('upsert_product', { p_id: productId, p_data: { ean } }))
 }
+
+export interface DeleteResult { deleted: number; archived: number }
+
+/** Sin historial se elimina; con historial (conteos, ingresos, ventas) se archiva y el historial queda. */
+export async function deleteProducts(ids: string[]): Promise<DeleteResult> {
+  return unwrap(await supabase.rpc('delete_products', { p_ids: ids })) as DeleteResult
+}

@@ -8,6 +8,7 @@ import { useDebounced } from '@/lib/useDebounced'
 import { Icon } from '@/ui/icons'
 import { useToast } from '@/ui/Toast'
 import { searchProducts, type ProductRow, type SortKey, type StatusFilter, type StockFilters } from './api'
+import { DeleteModal } from './DeleteModal'
 import { ImportModal } from './ImportModal'
 import { LabelsModal } from './LabelsModal'
 import { NewProductModal, ProductModal } from './ProductModal'
@@ -32,7 +33,7 @@ export function StockPage() {
   const [dir, setDir] = useState<'asc' | 'desc'>('asc')
   const [selected, setSelected] = useState<Map<string, ProductRow>>(new Map())
   const [openId, setOpenId] = useState<string | null>(null)
-  const [modal, setModal] = useState<null | 'nuevo' | 'importar' | 'etiquetas'>(null)
+  const [modal, setModal] = useState<null | 'nuevo' | 'importar' | 'etiquetas' | 'eliminar'>(null)
 
   const dq = useDebounced(q, 200)
   const filters = useMemo<StockFilters>(() => ({ q: normalizeScan(dq), status, shelf, sort, dir }), [dq, status, shelf, sort, dir])
@@ -130,6 +131,7 @@ export function StockPage() {
           <button className="btn sm" onClick={() => navigate('/stock/conteo')}><Icon name="scan" />Contar stock</button>
           <button className="btn sm" onClick={() => navigate('/stock/ingreso')}><Icon name="plus" />Ingreso masivo</button>
           <button className="btn sm" onClick={() => setModal('etiquetas')} disabled={!total}><Icon name="tag" />Etiquetas{selected.size ? ` (${selected.size})` : ''}</button>
+          {selected.size > 0 && <button className="btn sm danger" onClick={() => setModal('eliminar')}>Eliminar ({selected.size})</button>}
         </div>
 
         {error && <div className="callout bad" style={{ margin: '10px 0' }}><Icon name="alert" /><div>{friendlyError(error)}</div></div>}
@@ -181,7 +183,8 @@ export function StockPage() {
         </div>
       </div>
 
-      <ProductModal key={openId ?? 'none'} id={openId} onClose={() => setOpenId(null)} />
+      <ProductModal key={openId ?? 'none'} id={openId} onClose={() => setOpenId(null)} onDeleted={(id) => setSelected((m) => { const n = new Map(m); n.delete(id); return n })} />
+      <DeleteModal open={modal === 'eliminar'} onClose={() => setModal(null)} items={[...selected.values()]} onDone={() => setSelected(new Map())} />
       <NewProductModal open={modal === 'nuevo'} onClose={() => setModal(null)} onCreated={(id) => setOpenId(id)} />
       <ImportModal open={modal === 'importar'} onClose={() => setModal(null)} />
       <LabelsModal open={modal === 'etiquetas'} onClose={() => setModal(null)} selected={[...selected.values()]} filters={filters} />
