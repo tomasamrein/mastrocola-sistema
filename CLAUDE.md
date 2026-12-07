@@ -35,9 +35,19 @@ Producción: VPS con Caddy + Supabase self-hosted. No usar features exclusivas d
 
 ## Comandos
 - `npm run dev` · `npm run build` · `npm run typecheck` · `npm test` (Vitest).
-- Base de datos, seed e importación: se agregan al armar Supabase.
+- Tests SQL: `supabase/tests/productos.test.sql`, se corren con el conector de Supabase (bloque DO que termina en `raise exception 'TESTS_OK…'`; ese "error" es el éxito y deshace los datos).
+- Migraciones: archivos en `supabase/migrations/`, aplicadas con el conector (`apply_migration`). Funciones nuevas nacen sin permiso: cada migración otorga `execute` a `authenticated`.
 
 ## Estado y decisiones
 - Plan completo y cambios acordados: `docs/PLAN.md`.
 - Sin Docker en la PC de desarrollo: se trabaja contra un proyecto Supabase de desarrollo en la nube.
 - Prioridad actual: cargar productos y contabilizar el stock actual del depósito.
+
+## Estado actual (Etapa 1, casi completa)
+- Proyecto Supabase de desarrollo: `mastrocola-sistema` (ref `hvgszfpijenpegzoeejf`, sa-east-1). Config en `.env.local` (ignorado; ver `.env.example`). Deploy en Vercel lo hace Tomás con `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`.
+- Hecho: login, lista de productos con filtros y estados (sin contar / sin stock / bajo / ok), ficha, alta y edición, importación de Excel (.xlsx, con validación por fila, idempotente), etiquetas Code 39 (copias por producto y columnas elegibles, para recortar), conteo inicial por escaneo, vincular el código de barras del fabricante (`products.ean`) al contar, ingreso masivo por escaneo (`receive_goods`).
+- Flujo de trabajo acordado: 1) importar nombres y precios desde Excel; 2) escanear producto por producto, vinculando su código y sumando la cantidad inicial (Contar stock); 3) en marcha: ingresos con "Ingreso masivo" escaneando, o desde Excel de compras (pendiente: falta una planilla de ejemplo del cliente).
+- Estado "sin contar" = `counted_at is null`. El stock solo se mueve por `stock_movements` (RPC `adjust_stock`, `receive_goods`, `import_products`).
+- Trampas conocidas: supabase-js omite argumentos `undefined` en los RPC y puede no resolver la firma, enviar `null` explícito. Los códigos propios son REP-0001 (Code 39); el EAN del envase va aparte en `products.ean` y es único.
+- Pendiente: mapa de Depósito, pedido sugerido, buscador global Ctrl/⌘K (hoy solo abre Stock), importación de compras desde Excel. Etapas 2 y 3 sin empezar.
+- Pendiente de configuración (no es código): desactivar registros públicos en Supabase Auth y crear el usuario único; activar protección de contraseñas filtradas; vaciar los productos de prueba y reiniciar la numeración REP antes de la carga real; probar lector e impresora reales; consultar al cliente si usa código interno.
