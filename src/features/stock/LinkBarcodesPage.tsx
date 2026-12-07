@@ -5,11 +5,12 @@ import { friendlyError } from '@/lib/errors'
 import { beep } from '@/lib/sound'
 import { Icon } from '@/ui/icons'
 import { useToast } from '@/ui/Toast'
-import { linkBarcode, searchProducts, type ProductRow } from './api'
+import { newKey } from '@/lib/idempotency'
+import { adjustStock, getProduct, linkBarcode, searchProducts, type ProductRow } from './api'
 import { useRefreshStock } from './hooks'
 import { PickProductModal } from './PickProductModal'
 
-interface Entry { key: number; name: string; ref: string; ean: string; result: 'linked' | 'already' }
+interface Entry { key: number; name: string; ref: string; ean: string; result: 'linked' | 'already'; added: number; stockAfter: number | null }
 
 const isBarcode = (s: string) => /^\d{6,}$/.test(s)
 const refOf = (p: ProductRow) => p.code ?? p.internal_ref ?? '—'
@@ -27,6 +28,8 @@ export function LinkBarcodesPage() {
   const pickerOpen = useRef(false)
   const seq = useRef(0)
   const [q, setQ] = useState('')
+  /** unidades que se suman al stock con cada lectura; 0 = solo guardar el código */
+  const [qty, setQty] = useState('0')
   const [target, setTarget] = useState<ProductRow | null>(null)
   const [log, setLog] = useState<Entry[]>([])
   const [pick, setPick] = useState<null | { barcode: string | null; query: string }>(null)
@@ -35,20 +38,38 @@ export function LinkBarcodesPage() {
   useEffect(focus, [])
   useEffect(() => { pickerOpen.current = !!pick; if (!pick) setTimeout(focus, 50) }, [pick])
 
-  const note = (p: ProductRow, ean: string, result: Entry['result']) =>
-    setLog((l) => [{ key: ++seq.current, name: p.name, ref: refOf(p), ean, result }, ...l].slice(0, 200))
+  const units = Math.max(0, Math.floor(Number(qty) || 0))
+
+  const note = (p: ProductRow, ean: string, result: Entry['result'], added = 0, stockAfter: number | null = null) =>
+    setLog((l) => [{ key: ++seq.current, name: p.name, ref: refOf(p), ean, result, added, stockAfter }, ...l].slice(0, 200))
+
+  /** Suma las unidades a lo que hay (con el stock de ese momento) y deja el movimiento en el historial. */
+  async function addStock(p: ProductRow, n: number): Promise<number | null> {
+    if (n <= 0) return null
+    try {
+      const fresh = await getProduct(p.id)
+      const after = fresh.stock + n
+      await adjustStock(newKey(), [{ product_id: p.id, new_qty: after }], 'Carga por escaneo')
+      return after
+    } catch (e) {
+      toast(`No se pudo sumar al stock: ${friendlyError(e)}`, 'bad')
+      return null
+    }
+  }
 
   async function link(p: ProductRow, ean: string) {
     try {
       await linkBarcode(p.id, ean)
-      beep()
-      note(p, ean, 'linked')
-      toast(`Código vinculado a ${p.name}`)
-      setTarget(null)
-      refresh()
     } catch (e) {
       toast(friendlyError(e), 'bad')
+      return
     }
+    beep()
+    const after = await addStock(p, units)
+    note(p, ean, 'linked', after === null ? 0 : units, after)
+    toast(after === null ? `Código vinculado a ${p.name}` : `Código vinculado a ${p.name} · +${units} al stock (${after})`)
+    setTarget(null)
+    refresh()
   }
 
   function chooseTarget(p: ProductRow) {
@@ -69,8 +90,10 @@ export function LinkBarcodesPage() {
       const hit = r.rows.find((x) => x.exact)
       if (hit && hit.ean === code) {
         beep()
-        note(hit, code, 'already')
-        toast(`Ese código ya es de ${hit.name}`, 'warn')
+        const after = await addStock(hit, units)
+        note(hit, code, 'already', after === null ? 0 : units, after)
+        toast(after === null ? `Ese código ya es de ${hit.name}` : `${hit.name}: +${units} al stock (${after})`, after === null ? 'warn' : '')
+        if (after !== null) refresh()
         return
       }
       // Lo escaneado es el código del proveedor del producto (ej. EF173) y todavía no tiene código de barras: se guarda solo.
@@ -97,7 +120,7 @@ export function LinkBarcodesPage() {
 
   return (
     <div className="page in">
-      <p className="lead">Cargá el código de barras del fabricante sin contar stock. Escaneá el envase: si el código coincide con el de un producto, se guarda solo; si es nuevo, elegís el producto y queda vinculado. O al revés: escribí el código del producto (el nuestro, el del proveedor o el nombre) y después escaneá su envase.</p>
+      <p className="lead">Cargá el código de barras del fabricante; si ponés una cantidad, también se suma al stock. Escaneá el envase: si el código coincide con el de un producto, se guarda solo; si es nuevo, elegís el producto y queda vinculado. O al revés: escribí el código del producto (el nuestro, el del proveedor o el nombre) y después escaneá su envase.</p>
       <div className="card">
         <div className="row" style={{ marginBottom: 14 }}>
           <div className="sfield" style={{ flex: 1, minWidth: 230 }}>
@@ -107,8 +130,16 @@ export function LinkBarcodesPage() {
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void onScan() } }}
               placeholder={target ? 'Ahora escaneá el código de barras del envase' : 'Escaneá un envase, o escribí el producto, y tocá Enter'} autoComplete="off" aria-label="Código a escanear" />
           </div>
+          <div style={{ width: 110 }}>
+            <input className="input num" type="number" min={0} value={qty} aria-label="Cantidad a sumar al stock en cada lectura" title="Cantidad que se suma al stock en cada lectura. En 0 solo se guarda el código."
+              onChange={(e) => setQty(e.target.value)} onFocus={(e) => e.currentTarget.select()}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focus() } }} />
+          </div>
           <button className="btn" onClick={() => navigate('/stock')}>Volver a Stock</button>
         </div>
+        <p className="hint" style={{ marginTop: -6, marginBottom: 12 }}>
+          <b>Cantidad:</b> {units === 0 ? 'en 0 solo se guarda el código de barras.' : `cada lectura suma ${units} ${units === 1 ? 'unidad' : 'unidades'} al stock del producto.`} Se mantiene entre lecturas: volvé a 0 cuando solo quieras vincular.
+        </p>
 
         {target && (
           <div className="callout info" style={{ marginBottom: 14 }}>
@@ -123,7 +154,7 @@ export function LinkBarcodesPage() {
         ) : (
           <div className="tbl-wrap">
             <table className="tbl">
-              <thead><tr><th>Producto</th><th>Código</th><th>Código de barras</th><th>Resultado</th></tr></thead>
+              <thead><tr><th>Producto</th><th>Código</th><th>Código de barras</th><th>Resultado</th><th className="r">Stock</th></tr></thead>
               <tbody>
                 {log.map((e) => (
                   <tr key={e.key}>
@@ -131,13 +162,14 @@ export function LinkBarcodesPage() {
                     <td><span className="tag">{e.ref}</span></td>
                     <td className="mono">{e.ean}</td>
                     <td><span className={`badge ${e.result === 'linked' ? 'b-ok' : 'b-mute'}`}>{e.result === 'linked' ? 'Vinculado' : 'Ya estaba'}</span></td>
+                    <td className="r num">{e.added > 0 ? <><b>+{e.added}</b> <span className="muted">→ {e.stockAfter}</span></> : <span className="muted">—</span>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-        <p className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>{log.filter((e) => e.result === 'linked').length} códigos vinculados en esta sesión. Cada producto guarda un solo código.</p>
+        <p className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>{log.filter((e) => e.result === 'linked').length} códigos vinculados y {log.reduce((n, e) => n + e.added, 0).toLocaleString('es-AR')} unidades sumadas al stock en esta sesión. Cada producto guarda un solo código.</p>
       </div>
 
       <PickProductModal open={!!pick} onClose={() => setPick(null)} onPick={(p) => void onPicked(p)} barcode={pick?.barcode ?? null} initialQuery={pick?.query ?? ''} />
