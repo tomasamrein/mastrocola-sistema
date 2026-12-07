@@ -73,6 +73,8 @@ export function LinkBarcodesPage() {
         toast(`Ese código ya es de ${hit.name}`, 'warn')
         return
       }
+      // Lo escaneado es el código del proveedor del producto (ej. EF173) y todavía no tiene código de barras: se guarda solo.
+      if (hit && !hit.ean && hit.internal_ref?.toLowerCase() === code.toLowerCase()) return await link(hit, code)
       if (hit) return chooseTarget(hit)
       // Sin coincidencia exacta: con un producto elegido es su código de barras; sin producto, depende de qué parece.
       if (target) return await link(target, code)
@@ -95,7 +97,7 @@ export function LinkBarcodesPage() {
 
   return (
     <div className="page in">
-      <p className="lead">Cargá el código de barras del fabricante sin contar stock. Escaneá el envase: si el código es nuevo, elegís el producto y queda vinculado. O al revés: escribí el código del producto (el nuestro, el del proveedor o el nombre) y después escaneá su envase.</p>
+      <p className="lead">Cargá el código de barras del fabricante sin contar stock. Escaneá el envase: si el código coincide con el de un producto, se guarda solo; si es nuevo, elegís el producto y queda vinculado. O al revés: escribí el código del producto (el nuestro, el del proveedor o el nombre) y después escaneá su envase.</p>
       <div className="card">
         <div className="row" style={{ marginBottom: 14 }}>
           <div className="sfield" style={{ flex: 1, minWidth: 230 }}>
