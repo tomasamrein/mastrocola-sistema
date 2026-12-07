@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildRows, chunk, detectColumns, hasError, summarize, toPayload, type Cell } from './import-products'
+import { buildRows, canComposeName, chunk, detectColumns, hasError, summarize, toPayload, type Cell } from './import-products'
 
 const sheet: Cell[][] = [
   ['Lista de precios Mastrocola', null, null],
@@ -76,5 +76,51 @@ describe('chunk', () => {
   it('parte en tandas', () => {
     expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]])
     expect(chunk([], 3)).toEqual([])
+  })
+})
+
+describe('planilla de cojinetes (código + medida, sin columna de nombre)', () => {
+  const data: Cell[][] = [
+    ['CODIGO', 'TIPO', 'VEHICULO', 'MEDIDA', 'MARCA', 'EQUIV'],
+    ['10-873', 'biela', 'Renault 1.6 K4M', 'STD', 'Sintermetal', null],
+    ['10-873', 'biela', 'Renault 1.6 K4M', '0,25mm/010', 'Sintermetal', null],
+    ['R951', 'biela', 'Renault 1.6 K4M', '0,50mm/020', 'SGB', '10-873'],
+    ['10-247', 'biela', 'Renault R19 diesel F8Q c/tr', 'STD', 'Sintermetal', null],
+    ['10-247', 'biela', 'Renault R19 diesel F8Q  c/tr', 'STD', 'Sintermetal', null],
+    ['F466740RA', 'biela', 'Renault R19', '1mm.', 'Glyco', '10-247'],
+    ['X1', 'biela', 'Renault R19', 'enorme', 'Glyco', null],
+  ]
+  const d = detectColumns(data)
+
+  it('detecta las columnas aunque no haya nombre', () => {
+    expect(d.guessed).toBe(false)
+    expect(d.headerRow).toBe(0)
+    expect(d.mapping).toMatchObject({ name: null, internal_ref: 0, part_type: 1, vehicle: 2, measure: 3, brand: 4, equiv: 5 })
+  })
+  const rows = buildRows(data, d.headerRow, d.mapping, { namePrefix: 'Cojinete de' })
+
+  it('arma el nombre y normaliza la medida', () => {
+    expect(rows[0]!.name).toBe('10-873 · Cojinete de biela · Renault 1.6 K4M · STD')
+    expect(rows[0]!.measure_mm).toBe(0)
+    expect(rows[1]!.measure_mm).toBe(0.25)
+    expect(rows[2]!.equiv_code).toBe('10-873')
+    expect(rows[5]!.measure_mm).toBe(1)
+  })
+  it('mismo código con otra medida no es repetido; mismo código y medida sí', () => {
+    expect(rows[1]!.issues).toEqual([])
+    expect(rows[4]!.issues.some((i) => i.message.includes('Repetido'))).toBe(true)
+    expect(hasError(rows[4]!)).toBe(false)
+  })
+  it('una medida inválida es error y queda fuera del envío', () => {
+    expect(hasError(rows[6]!)).toBe(true)
+    const payload = toPayload(rows)
+    expect(payload).toHaveLength(6)
+    expect(payload[2]).toMatchObject({ internal_ref: 'R951', part_type: 'biela', measure_mm: 0.5, equiv_code: '10-873' })
+  })
+  it('sin la columna de código no se arma el nombre', () => {
+    const sin: Cell[][] = [['TIPO', 'VEHICULO', 'MEDIDA'], ['biela', 'Corsa', 'STD']]
+    const dd = detectColumns(sin)
+    expect(canComposeName(dd.mapping)).toBe(false)
+    expect(dd.guessed).toBe(true)
   })
 })

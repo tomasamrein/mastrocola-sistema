@@ -1,7 +1,10 @@
 import { fromCents, parseMoney } from '@/lib/money'
+import { cleanText, cleanType, composeName, parseMeasure } from './product-attrs'
 
 export type Cell = string | number | boolean | Date | null | undefined
-export type ImportField = 'name' | 'price' | 'cost' | 'brand' | 'shelf' | 'ean' | 'internal_ref' | 'stock' | 'min_stock'
+export type ImportField =
+  | 'name' | 'price' | 'cost' | 'brand' | 'shelf' | 'ean' | 'internal_ref' | 'stock' | 'min_stock'
+  | 'part_type' | 'vehicle' | 'measure' | 'equiv'
 
 export const FIELD_LABELS: Record<ImportField, string> = {
   name: 'Producto',
@@ -13,8 +16,14 @@ export const FIELD_LABELS: Record<ImportField, string> = {
   internal_ref: 'Código interno',
   stock: 'Cantidad que hay',
   min_stock: 'Stock mínimo',
+  part_type: 'Tipo (ej.: biela)',
+  vehicle: 'Vehículo / aplicación',
+  measure: 'Medida (STD, 0,25…)',
+  equiv: 'Equivale a (código)',
 }
-export const FIELD_ORDER: ImportField[] = ['name', 'price', 'cost', 'brand', 'shelf', 'ean', 'internal_ref', 'stock', 'min_stock']
+export const FIELD_ORDER: ImportField[] = [
+  'name', 'price', 'cost', 'brand', 'shelf', 'ean', 'internal_ref', 'stock', 'min_stock', 'part_type', 'vehicle', 'measure', 'equiv',
+]
 
 export type Mapping = Record<ImportField, number | null>
 
@@ -32,6 +41,11 @@ export interface ParsedRow {
   internal_ref: string | null
   stock: number | null
   min_stock: number | null
+  part_type: string | null
+  vehicle: string | null
+  /** milímetros: 0 = STD, null = no aplica */
+  measure_mm: number | null
+  equiv_code: string | null
   issues: Issue[]
 }
 
@@ -47,6 +61,10 @@ export function normHeader(s: Cell): string {
 function fieldForHeader(h: string): ImportField | null {
   if (!h) return null
   if (/\b(barra|barras|ean|gtin)\b/.test(h)) return 'ean'
+  if (/\b(equiv|equivale|equivalente|equivalentes|equivalencia|equivalencias)\b/.test(h)) return 'equiv'
+  if (/\b(medida|sobremedida)\b/.test(h)) return 'measure'
+  if (/\b(vehiculo|aplicacion)\b/.test(h)) return 'vehicle'
+  if (/\btipo\b/.test(h)) return 'part_type'
   if (/\bminimo\b|\bmin\b/.test(h)) return 'min_stock'
   if (/\bcosto\b|\bcompra\b/.test(h)) return 'cost'
   if (/\bprecio\b|\bpvp\b|\blista\b|\bimporte\b|\bvalor\b/.test(h)) return 'price'
@@ -60,7 +78,12 @@ function fieldForHeader(h: string): ImportField | null {
 
 const emptyMapping = (): Mapping => ({
   name: null, price: null, cost: null, brand: null, shelf: null, ean: null, internal_ref: null, stock: null, min_stock: null,
+  part_type: null, vehicle: null, measure: null, equiv: null,
 })
+
+/** Sin columna de nombre se puede armar uno con código + tipo/vehículo/medida. */
+export const canComposeName = (m: Mapping) =>
+  m.name === null && m.internal_ref !== null && (m.part_type !== null || m.vehicle !== null || m.measure !== null)
 
 export interface Detection {
   /** índice de la fila de títulos, o -1 si no se encontró */
@@ -78,7 +101,7 @@ export function detectColumns(rows: Cell[][]): Detection {
       if (f && mapping[f] === null) mapping[f] = c
     })
     const found = Object.values(mapping).filter((v) => v !== null).length
-    if (mapping.name !== null && found >= 2) return { headerRow: r, mapping, guessed: false }
+    if ((mapping.name !== null || canComposeName(mapping)) && found >= 2) return { headerRow: r, mapping, guessed: false }
   }
   const width = Math.max(0, ...rows.slice(0, 10).map((r) => r.length))
   const mapping = emptyMapping()
@@ -118,7 +141,12 @@ export function rowKey(name: string, brand: string | null): string {
   return `${normHeader(name)}|${normHeader(brand ?? '')}`
 }
 
-export function buildRows(rows: Cell[][], headerRow: number, mapping: Mapping): ParsedRow[] {
+export interface BuildOptions {
+  /** Texto delante del tipo cuando el nombre se arma solo (ej.: "Cojinete de"). */
+  namePrefix?: string
+}
+
+export function buildRows(rows: Cell[][], headerRow: number, mapping: Mapping, opts: BuildOptions = {}): ParsedRow[] {
   const out: ParsedRow[] = []
   const seen = new Map<string, number>()
   for (let i = headerRow + 1; i < rows.length; i++) {
@@ -126,9 +154,22 @@ export function buildRows(rows: Cell[][], headerRow: number, mapping: Mapping): 
     if (r.every((c) => text(c) === '')) continue
     const at = (f: ImportField): Cell => (mapping[f] === null ? null : r[mapping[f]!])
     const issues: Issue[] = []
-    const name = text(at('name')).replace(/\s+/g, ' ')
     const brand = text(at('brand')) || null
+    const internal_ref = text(at('internal_ref')) || null
+    const part_type = cleanType(text(at('part_type')))
+    const vehicle = cleanText(text(at('vehicle')))
+    const equiv_code = cleanText(text(at('equiv')))
+    const m = parseMeasure(typeof at('measure') === 'number' ? (at('measure') as number) : text(at('measure')))
+    if (m.error) issues.push({ level: 'error', message: m.error })
+    if (m.warn) issues.push({ level: 'warn', message: m.warn })
+    const measure_mm = m.value
+
+    const composed = canComposeName(mapping)
+    const name = composed
+      ? composeName({ ref: internal_ref, type: part_type, vehicle, measure: measure_mm, prefix: opts.namePrefix })
+      : text(at('name')).replace(/\s+/g, ' ')
     if (!name) issues.push({ level: 'error', message: 'Falta el nombre del producto' })
+    if (composed && !internal_ref) issues.push({ level: 'error', message: 'Falta el código' })
 
     const price = moneyCell(at('price'), 'Precio', issues)
     const cost = moneyCell(at('cost'), 'Costo', issues)
@@ -146,10 +187,15 @@ export function buildRows(rows: Cell[][], headerRow: number, mapping: Mapping): 
     const min_stock = intCell(at('min_stock'), 'Stock mínimo', issues)
 
     if (name) {
-      const key = rowKey(name, brand)
+      // Con medida, un producto es código + medida (el mismo código en otra medida es otro producto).
+      const key = internal_ref && measure_mm !== null ? `ref|${normHeader(internal_ref)}|${measure_mm}` : rowKey(name, brand)
       const first = seen.get(key)
-      if (first !== undefined) issues.push({ level: 'warn', message: `Repetido en la planilla (igual a la fila ${first}): se unifica` })
-      else seen.set(key, i + 1)
+      if (first !== undefined) {
+        issues.push({
+          level: 'warn',
+          message: `Repetido en la planilla (igual a la fila ${first}): se unifica. Si son 2 unidades, sumalas en la cantidad`,
+        })
+      } else seen.set(key, i + 1)
     }
 
     out.push({
@@ -160,9 +206,13 @@ export function buildRows(rows: Cell[][], headerRow: number, mapping: Mapping): 
       cost,
       shelf,
       ean: text(at('ean')) || null,
-      internal_ref: text(at('internal_ref')) || null,
+      internal_ref,
       stock,
       min_stock,
+      part_type,
+      vehicle,
+      measure_mm,
+      equiv_code,
       issues,
     })
   }
@@ -182,6 +232,7 @@ export function toPayload(rows: ParsedRow[]) {
   return rows.filter((r) => !hasError(r)).map((r) => ({
     row: r.row, name: r.name, brand: r.brand, price: r.price, cost: r.cost, shelf: r.shelf,
     ean: r.ean, internal_ref: r.internal_ref, stock: r.stock, min_stock: r.min_stock,
+    part_type: r.part_type, vehicle: r.vehicle, measure_mm: r.measure_mm, equiv_code: r.equiv_code,
   }))
 }
 
