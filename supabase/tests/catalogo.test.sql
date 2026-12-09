@@ -30,10 +30,10 @@ begin
   perform import_catalog(gen_random_uuid(), s_and, '[{"row":2,"code":"0001","brand":"ACDEL","name":"FILTRO ACEITE CRUZE","ean":"7790000000017","cost":8000}]');
   perform import_catalog(gen_random_uuid(), s_bra, '[{"row":2,"code":"A-100","brand":"ACDEL","name":"Filtro","cost":null}]');
 
-  -- 4. búsqueda: por código de barras salen los dos proveedores con el más barato primero; por código del proveedor también
+  -- 4. búsqueda: por código de barras salen los dos proveedores, ordenados por nombre de proveedor ; por código del proveedor también
   select count(*) into n from find_catalog('7790000000017'); assert n = 2, 'dos proveedores con ese código de barras';
   select * into h from find_catalog('7790000000017') limit 1;
-  assert h.supplier = 'Andretich test' and h.matched = 'ean', 'el más barato primero';
+  assert h.supplier = 'Andretich test' and h.matched = 'ean', 'orden por proveedor, no por precio';
   select count(*) into n from find_catalog('a-100'); assert n = 2, 'por código del proveedor (RSF y Bramco)';
   select count(*) into n from find_catalog('zzz'); assert n = 0, 'sin resultados';
   select count(*) into n from find_catalog('  '); assert n = 0, 'vacío no busca';

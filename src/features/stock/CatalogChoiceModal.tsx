@@ -14,7 +14,6 @@ interface Props {
 
 /** El código está en más de un proveedor (o en el mismo proveedor con más de un código): se elige cuál pasa al sistema. */
 export function CatalogChoiceModal({ code, hits, onClose, onPick, onOther }: Props) {
-  const cheapest = Math.min(...hits.map((h) => h.cost ?? Infinity))
   return (
     <Modal open={code !== null} onClose={onClose} title="Este producto lo tienen varios proveedores"
       sub={<>Código <span className="mono">{code}</span>. Elegí de cuál lo cargamos: queda con la etiqueta de ese proveedor y su precio de lista (sin IVA).</>}
@@ -28,7 +27,6 @@ export function CatalogChoiceModal({ code, hits, onClose, onPick, onOther }: Pro
             </div>
             <div className="r">
               <b className="num">{h.cost === null ? 'Sin precio' : formatMoney(toCents(h.cost))}</b>
-              {h.cost !== null && h.cost === cheapest && hits.length > 1 && <div><span className="badge b-ok">Más barato</span></div>}
             </div>
           </div>
         ))}
