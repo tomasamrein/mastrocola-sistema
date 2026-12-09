@@ -8,7 +8,7 @@ import { Icon } from '@/ui/icons'
 import { Modal } from '@/ui/Modal'
 import { usePrint } from '@/ui/Print'
 import { useToast } from '@/ui/Toast'
-import { adjustStock, assignOwnCodes, restoreProduct, saveProduct, type Movement, type ProductFull } from './api'
+import { adjustStock, restoreProduct, saveProduct, type Movement, type ProductFull } from './api'
 import { DeleteModal } from './DeleteModal'
 import { Label } from './Label'
 import { ProductForm } from './ProductForm'
@@ -50,20 +50,6 @@ export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id:
       toast('Producto actualizado')
       refresh()
       setTab('res')
-    } catch (e) {
-      toast(friendlyError(e), 'bad')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function onOwnCode() {
-    if (!p) return
-    setBusy(true)
-    try {
-      const [c] = await assignOwnCodes([p.id])
-      toast(c ? `Código propio generado: ${c.code}` : 'Este producto ya tiene código')
-      refresh()
     } catch (e) {
       toast(friendlyError(e), 'bad')
     } finally {
@@ -145,7 +131,7 @@ export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id:
                 <div className="grid g2">
                   {p.code
                     ? <div className="bcwrap"><Barcode code={p.code} height={64} /><code>{p.code}</code></div>
-                    : <div className="bcwrap"><span className="muted" style={{ fontSize: 12.5 }}>Sin código de barras propio todavía. Podés darle uno para imprimir la etiqueta y pegarla en el producto, o elegir su entrada del diccionario en “Editar” (ej.: CE-001).</span><button className="btn sm primary" style={{ marginTop: 8 }} disabled={busy} onClick={() => void onOwnCode()}><Icon name="tag" />Generar código propio</button></div>}
+                    : <div className="bcwrap"><span className="muted" style={{ fontSize: 12.5 }}>Sin código propio todavía. Elegí su entrada del diccionario (ej.: Correa elástica → CE-001) y se genera el código para imprimir la etiqueta y pegarla en el producto.</span><button className="btn sm primary" style={{ marginTop: 8 }} onClick={() => setTab('edit')}><Icon name="tag" />Elegir entrada del diccionario</button></div>}
                   <div>
                     {p.supplier_id && <div className="sumrow"><span>Proveedor</span><b>{suppliers.find((s) => s.id === p.supplier_id)?.name ?? '—'}</b></div>}
                     {p.dictionary_id && <div className="sumrow"><span>Diccionario</span><b>{dictionary.find((d) => d.id === p.dictionary_id)?.name ?? '—'}</b></div>}
@@ -249,7 +235,7 @@ export function NewProductModal({ open, onClose, onCreated, defaults }: { open: 
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Nuevo producto" sub={defaults?.ean ? <>Código de barras <span className="mono">{defaults.ean}</span> · queda “Sin proveedor” salvo que elijas uno</> : 'Si no tiene código de barras, elegí “Código propio” y se genera uno para imprimir la etiqueta'}>
+    <Modal open={open} onClose={onClose} title="Nuevo producto" sub={defaults?.ean ? <>Código de barras <span className="mono">{defaults.ean}</span> · queda “Sin proveedor” salvo que elijas uno</> : 'Si no tiene código de barras, elegí su entrada del diccionario y se genera el código para imprimir la etiqueta'}>
       <ProductForm formId="new" initial={null} defaults={{ ...defaults, dictionary: defaults?.ean ? '' : dictionary.find((d) => d.prefix === 'MAS')?.id ?? '' }} shelves={shelves} suppliers={suppliers} dictionary={dictionary} busy={busy} askStock submitLabel="Guardar y ver etiqueta" onSubmit={(i, s) => void onSubmit(i, s)} onCancel={onClose} />
     </Modal>
   )

@@ -2,7 +2,7 @@ import { Barcode } from '@/ui/Barcode'
 
 export interface LabelProduct { code: string; name: string }
 
-/** Etiqueta de producto: solo el nombre y el código de barras (Code 39 del código propio, ej.: MAS-001). Sin precio. */
+/** Etiqueta de producto: solo el nombre y el código de barras (Code 39 del código propio, ej.: CE-001). Sin precio. */
 export function Label({ p }: { p: LabelProduct }) {
   return (
     <div className="label">

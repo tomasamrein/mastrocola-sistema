@@ -29,7 +29,7 @@ export function HomePage() {
         <div className="tile"><small>Productos cargados</small><b className="num">{isLoading ? '…' : n(s?.total ?? 0)}</b><em>en el catálogo</em></div>
         <button className="tile link" onClick={() => navigate('/stock?estado=uncounted')}><small>Sin contar</small><b className="num">{isLoading ? '…' : n(s?.uncounted ?? 0)}</b><em>todavía sin cantidad real</em></button>
         <button className={`tile link ${reponer ? 'alert' : ''}`} onClick={() => navigate('/stock?estado=alert')}><small>Para reponer</small><b className="num">{isLoading ? '…' : n(reponer)}</b><em>{s?.out_count ?? 0} sin stock · {s?.low_count ?? 0} con stock bajo</em></button>
-        <div className="tile"><small>Unidades en el depósito</small><b className="num">{isLoading ? '…' : n(s?.units ?? 0)}</b><em>valen {formatMoney(toCents(s?.value_cost ?? 0))} a costo</em></div>
+        <div className="tile"><small>Unidades en el depósito</small><b className="num">{isLoading ? '…' : n(s?.units ?? 0)}</b><em>{(s?.value_cost ?? 0) > 0 ? `valen ${formatMoney(toCents(s?.value_cost ?? 0))} a costo` : 'contadas hasta ahora'}</em></div>
       </div>
 
       {(s?.uncounted ?? 0) > 0 && (

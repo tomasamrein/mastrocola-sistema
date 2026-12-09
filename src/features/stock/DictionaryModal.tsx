@@ -5,7 +5,7 @@ import { Icon } from '@/ui/icons'
 import { Modal } from '@/ui/Modal'
 import { useToast } from '@/ui/Toast'
 import { assignDictionary, saveDictionaryEntry, type DictionaryEntry, type ProductRow } from './api'
-import { useDictionary, useRefreshStock } from './hooks'
+import { selectableEntries, useDictionary, useRefreshStock } from './hooks'
 
 /** "Correa elástica" → "CE" · "Amortiguadores" → "AM": una sugerencia, se puede cambiar. */
 export function suggestPrefix(name: string): string {
@@ -122,7 +122,7 @@ export function AssignDictionaryModal({ open, onClose, items, onDone }: { open: 
       <label className="f" htmlFor="asg-entry">Entrada del diccionario</label>
       <select id="asg-entry" className="input" value={entry} onChange={(e) => setEntry(e.target.value)}>
         <option value="">Elegí una entrada…</option>
-        {entries.map((e) => <option key={e.id} value={e.id}>{e.name} · {e.prefix}-</option>)}
+        {selectableEntries(entries).map((e) => <option key={e.id} value={e.id}>{e.name} · {e.prefix}-</option>)}
       </select>
       {items.length > pending.length && (
         <div className="callout info" style={{ marginTop: 12 }}><Icon name="alert" /><div>{items.length - pending.length} ya tienen código y no se cambian: el código puede estar impreso en una etiqueta.</div></div>

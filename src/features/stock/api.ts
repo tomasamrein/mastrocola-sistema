@@ -227,12 +227,6 @@ export async function assignDictionary(ids: string[], dictionaryId: string): Pro
   return unwrap(await supabase.rpc('assign_dictionary', { p_ids: ids, p_dictionary: dictionaryId })) as { assigned: number; skipped: number }
 }
 
-/** Código de barras propio (MAS-001…) para productos que no traen uno. Devuelve el código que recibió cada uno. */
-export async function assignOwnCodes(ids: string[]): Promise<{ id: string; code: string }[]> {
-  const r = unwrap(await supabase.rpc('assign_own_codes', { p_ids: ids })) as { assigned: number; codes: { id: string; code: string }[] }
-  return r.codes
-}
-
 export interface ReceiveResult {
   number: string
   products: number
@@ -294,4 +288,19 @@ export async function searchCatalog(q: string): Promise<Omit<CatalogHit, 'matche
 /** Pasa una fila del catálogo a producto del sistema (queda con el proveedor elegido). Con `ean`, le guarda ese código de barras si no tiene. */
 export async function adoptCatalogItem(catalogId: string, ean: string | null = null): Promise<{ id: string; supplier: string; created: boolean }> {
   return unwrap(await supabase.rpc('adopt_catalog_item', { p_catalog_id: catalogId, p_ean: ean })) as { id: string; supplier: string; created: boolean }
+}
+
+export interface CatalogRow extends Omit<CatalogHit, 'matched'> { total: number }
+
+/** Una página del catálogo completo (todos los proveedores), con búsqueda y filtro de proveedor. */
+export async function listCatalog(q: string, supplierId: string | null, offset: number, limit = 100): Promise<{ rows: CatalogRow[]; total: number }> {
+  const rows = unwrap(await supabase.rpc('list_catalog', { p_q: q || null, p_supplier: supplierId, p_offset: offset, p_limit: limit })) as CatalogRow[]
+  return { rows, total: rows[0]?.total ?? 0 }
+}
+
+/** Cuántos artículos hay en los catálogos de proveedor. */
+export async function countCatalog(): Promise<number> {
+  const { count, error } = await supabase.from('catalog_items').select('*', { count: 'exact', head: true })
+  if (error) throw error
+  return count ?? 0
 }

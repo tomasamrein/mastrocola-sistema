@@ -79,7 +79,7 @@ export function ProductForm({ initial, defaults, shelves, suppliers, dictionary,
           ) : (
             <select id={`${formId}-dict`} className="input" value={dict} onChange={(e) => setDict(e.target.value)}>
               <option value="">Sin código propio (usa el del fabricante)</option>
-              {dictionary.map((d) => <option key={d.id} value={d.id}>{d.name} · {d.prefix}-</option>)}
+              {dictionary.filter((d) => d.prefix !== 'MAS').map((d) => <option key={d.id} value={d.id}>{d.name} · {d.prefix}-</option>)}
             </select>
           )}
         </div>

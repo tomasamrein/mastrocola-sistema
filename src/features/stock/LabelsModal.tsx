@@ -4,8 +4,8 @@ import { Icon } from '@/ui/icons'
 import { Modal } from '@/ui/Modal'
 import { usePrint } from '@/ui/Print'
 import { useToast } from '@/ui/Toast'
-import { assignOwnCodes, searchProducts, type ProductRow, type StockFilters } from './api'
-import { useRefreshStock } from './hooks'
+import { assignDictionary, getProduct, searchProducts, type ProductRow, type StockFilters } from './api'
+import { selectableEntries, useDictionary, useRefreshStock } from './hooks'
 import { Label, type LabelProduct } from './Label'
 
 const BATCH = 300
@@ -26,6 +26,8 @@ export function LabelsModal({ open, onClose, selected, filters }: Props) {
   const toast = useToast()
   const refresh = useRefreshStock()
   const [rows, setRows] = useState<ProductRow[]>([])
+  const { data: entries = [] } = useDictionary()
+  const [entry, setEntry] = useState('')
   const [generating, setGenerating] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -64,13 +66,22 @@ export function LabelsModal({ open, onClose, selected, filters }: Props) {
   const withoutCode = useMemo(() => rows.filter((r) => !r.code), [rows])
   const skipped = withoutCode.length
 
+  /** Clasifica los que no tienen código en la entrada elegida del diccionario (CE-001…) y los pasa a la lista de etiquetas. */
   async function generate() {
+    if (!entry) return
     setGenerating(true)
     try {
-      const codes = await assignOwnCodes(withoutCode.map((r) => r.id))
-      const byId = new Map(codes.map((c) => [c.id, c.code]))
-      setRows((rs) => rs.map((r) => (byId.has(r.id) ? { ...r, code: byId.get(r.id)! } : r)))
-      toast(`Generamos ${codes.length} ${codes.length === 1 ? 'código' : 'códigos'} propios`)
+      const ids = withoutCode.map((r) => r.id)
+      let assigned = 0
+      for (let i = 0; i < ids.length; i += 500) assigned += (await assignDictionary(ids.slice(i, i + 500), entry)).assigned
+      const fresh: ProductRow[] = []
+      for (let i = 0; i < ids.length; i += 50) {
+        const part = await Promise.all(ids.slice(i, i + 50).map((id) => getProduct(id)))
+        fresh.push(...part.map((p) => ({ id: p.id, code: p.code } as ProductRow)))
+      }
+      const byId = new Map(fresh.map((c) => [c.id, c.code]))
+      setRows((rs) => rs.map((r) => (byId.get(r.id) ? { ...r, code: byId.get(r.id)! } : r)))
+      toast(`${assigned} ${assigned === 1 ? 'producto clasificado' : 'productos clasificados'} en “${entries.find((e) => e.id === entry)?.name}”`)
       refresh()
     } catch (e) {
       toast(friendlyError(e), 'bad')
@@ -83,6 +94,12 @@ export function LabelsModal({ open, onClose, selected, filters }: Props) {
   const expanded = useMemo(() => all.flatMap((p) => Array.from({ length: copies }, () => p)), [all, copies])
   const batches = Math.ceil(expanded.length / BATCH)
   const current = useMemo(() => expanded.slice(batch * BATCH, (batch + 1) * BATCH), [expanded, batch])
+  const picker = (
+    <select className="input" style={{ width: 'auto' }} value={entry} onChange={(e) => setEntry(e.target.value)} aria-label="Entrada del diccionario">
+      <option value="">Elegí la entrada del diccionario…</option>
+      {selectableEntries(entries).map((d) => <option key={d.id} value={d.id}>{d.name} · {d.prefix}-</option>)}
+    </select>
+  )
   const grid = { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }
   useEffect(() => { if (batch >= batches && batch > 0) setBatch(0) }, [batch, batches])
 
@@ -112,7 +129,7 @@ export function LabelsModal({ open, onClose, selected, filters }: Props) {
         <div className="empty">
           <b>No hay productos para etiquetar</b>
           {skipped > 0 ? 'Los productos elegidos todavía no tienen código de barras propio.' : 'Elegí productos en la lista o cargá la planilla.'}
-          {skipped > 0 && <div style={{ marginTop: 10 }}><button className="btn primary" disabled={generating} onClick={() => void generate()}>{generating ? 'Generando…' : `Generar código propio (${skipped})`}</button></div>}
+          {skipped > 0 && <div className="row" style={{ marginTop: 10, justifyContent: 'center' }}>{picker}<button className="btn primary" disabled={generating || !entry} onClick={() => void generate()}>{generating ? 'Generando…' : `Generar códigos (${skipped})`}</button></div>}
         </div>
       )}
       {all.length > 0 && (
@@ -138,7 +155,7 @@ export function LabelsModal({ open, onClose, selected, filters }: Props) {
               </select>
             )}
           </div>
-          {skipped > 0 && <div className="callout warn" style={{ marginBottom: 10 }}><Icon name="alert" /><div style={{ flex: 1 }}>{skipped} {skipped === 1 ? 'producto no tiene' : 'productos no tienen'} código de barras y no se imprimen. Podés darles un código propio (MAS-001…) para pegarles la etiqueta.</div><button className="btn sm" disabled={generating} onClick={() => void generate()}>{generating ? 'Generando…' : 'Generar código propio'}</button></div>}
+          {skipped > 0 && <div className="callout warn" style={{ marginBottom: 10 }}><Icon name="alert" /><div style={{ flex: 1 }}>{skipped} {skipped === 1 ? 'producto no tiene' : 'productos no tienen'} código propio y no se imprimen. Elegí a qué entrada del diccionario pertenecen y se les genera el código (ej.: CE-001).</div>{picker}<button className="btn sm" disabled={generating || !entry} onClick={() => void generate()}>{generating ? 'Generando…' : 'Generar códigos'}</button></div>}
           <p className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}>
             {all.length} {all.length === 1 ? 'producto' : 'productos'} × {copies} = <b>{expanded.length} etiquetas</b>, en filas de {cols}. Cada etiqueta lleva el nombre y el código de barras. Salen con borde punteado para recortarlas.
           </p>
