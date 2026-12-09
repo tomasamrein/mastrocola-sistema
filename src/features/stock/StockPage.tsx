@@ -205,7 +205,7 @@ export function StockPage() {
 
       <ProductModal key={openId ?? 'none'} id={openId} onClose={() => setOpenId(null)} onDeleted={(id) => setSelected((m) => { const n = new Map(m); n.delete(id); return n })} />
       <DeleteModal open={modal === 'eliminar'} onClose={() => setModal(null)} items={[...selected.values()]} onDone={() => setSelected(new Map())} />
-      <NewProductModal open={modal === 'nuevo'} onClose={() => setModal(null)} onCreated={(id) => setOpenId(id)} />
+      <NewProductModal open={modal === 'nuevo'} onClose={() => setModal(null)} onCreated={(p) => setOpenId(p.id)} />
       <DictionaryModal open={modal === 'diccionario'} onClose={() => setModal(null)} />
       <AssignDictionaryModal open={modal === 'clasificar'} onClose={() => setModal(null)} items={[...selected.values()]} onDone={() => setSelected(new Map())} />
       <ImportModal open={modal === 'importar'} onClose={() => setModal(null)} />

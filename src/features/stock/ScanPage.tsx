@@ -6,8 +6,9 @@ import { newKey } from '@/lib/idempotency'
 import { beep } from '@/lib/sound'
 import { Icon } from '@/ui/icons'
 import { useToast } from '@/ui/Toast'
-import { adjustStock, linkBarcode, receiveGoods, searchProducts, type ProductRow } from './api'
+import { adjustStock, linkBarcode, receiveGoods, searchProducts, type ProductFull, type ProductRow } from './api'
 import { useRefreshStock } from './hooks'
+import { NewProductModal, type NewProductDefaults } from './ProductModal'
 import { PickProductModal } from './PickProductModal'
 
 type Mode = 'count' | 'receive'
@@ -49,10 +50,11 @@ export function ScanPage({ mode }: { mode: Mode }) {
   const [busy, setBusy] = useState(false)
   const [key, setKey] = useState(newKey)
   const [pick, setPick] = useState<null | { barcode: string | null; query: string }>(null)
+  const [create, setCreate] = useState<NewProductDefaults | null>(null)
 
   const focus = () => inputRef.current?.focus()
   useEffect(focus, [])
-  useEffect(() => { pickerOpen.current = !!pick; if (!pick) setTimeout(focus, 50) }, [pick])
+  useEffect(() => { pickerOpen.current = !!pick || !!create; if (!pick && !create) setTimeout(focus, 50) }, [pick, create])
 
   function addLine(p: ProductRow) {
     beep()
@@ -95,6 +97,15 @@ export function ScanPage({ mode }: { mode: Mode }) {
     } catch (e) {
       toast(friendlyError(e), 'bad')
     }
+  }
+
+  /** Producto cargado a mano (no estaba en ninguna lista). Si ya se cargó con su cantidad, no se suma a la tanda para no contarlo dos veces. */
+  function onCreated(p: ProductFull) {
+    refresh()
+    if (p.counted_at) { beep(); toast(`${p.name} cargado con ${p.stock} ${p.stock === 1 ? 'unidad' : 'unidades'}`); return }
+    addLine({ id: p.id, code: p.code, ean: p.ean, internal_ref: p.internal_ref, name: p.name, brand: p.brand, shelf: p.shelf, min_stock: p.min_stock,
+      cost: p.cost, price: p.price, stock: p.stock, counted: !!p.counted_at, status: 'ok', active: p.active, exact: true, total_count: 1,
+      supplier: null, dictionary: null, stocked: true })
   }
 
   async function save() {
@@ -174,7 +185,9 @@ export function ScanPage({ mode }: { mode: Mode }) {
         <p className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>{lines.length} productos · {units.toLocaleString('es-AR')} unidades. {c.note}</p>
       </div>
 
-      <PickProductModal open={!!pick} onClose={() => setPick(null)} onPick={(p) => void onPicked(p)} barcode={pick?.barcode ?? null} initialQuery={pick?.query ?? ''} />
+      <PickProductModal open={!!pick} onClose={() => setPick(null)} onPick={(p) => void onPicked(p)} barcode={pick?.barcode ?? null} initialQuery={pick?.query ?? ''}
+        onCreate={(typed) => { const barcode = pick?.barcode ?? ''; setPick(null); setCreate({ ean: barcode, name: barcode ? '' : typed }) }} />
+      <NewProductModal open={!!create} onClose={() => setCreate(null)} onCreated={onCreated} defaults={create ?? undefined} />
     </div>
   )
 }

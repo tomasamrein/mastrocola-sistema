@@ -227,6 +227,12 @@ export async function assignDictionary(ids: string[], dictionaryId: string): Pro
   return unwrap(await supabase.rpc('assign_dictionary', { p_ids: ids, p_dictionary: dictionaryId })) as { assigned: number; skipped: number }
 }
 
+/** Código de barras propio (MAS-001…) para productos que no traen uno. Devuelve el código que recibió cada uno. */
+export async function assignOwnCodes(ids: string[]): Promise<{ id: string; code: string }[]> {
+  const r = unwrap(await supabase.rpc('assign_own_codes', { p_ids: ids })) as { assigned: number; codes: { id: string; code: string }[] }
+  return r.codes
+}
+
 export interface ReceiveResult {
   number: string
   products: number

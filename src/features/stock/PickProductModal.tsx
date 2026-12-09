@@ -12,9 +12,11 @@ interface Props {
   /** código de barras escaneado que todavía no pertenece a ningún producto */
   barcode: string | null
   initialQuery: string
+  /** si el producto no está en ninguna lista: crearlo a mano (queda "Sin proveedor") */
+  onCreate?: (typed: string) => void
 }
 
-export function PickProductModal({ open, onClose, onPick, barcode, initialQuery }: Props) {
+export function PickProductModal({ open, onClose, onPick, barcode, initialQuery, onCreate }: Props) {
   const [q, setQ] = useState(initialQuery)
   const dq = useDebounced(q, 200)
   const [rows, setRows] = useState<ProductRow[]>([])
@@ -43,6 +45,12 @@ export function PickProductModal({ open, onClose, onPick, barcode, initialQuery 
     >
       <input className="input" data-autofocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscá por nombre, marca o estantería" aria-label="Buscar producto" autoComplete="off" />
       {error && <p className="err" role="alert">{error}</p>}
+      {onCreate && (
+        <div className="callout info" style={{ marginTop: 12 }}>
+          <div style={{ flex: 1 }}><b>¿No está en ninguna lista de proveedor?</b><br />Cargalo a mano como producto nuevo, “Sin proveedor”, con nombre, precio y cantidad.</div>
+          <button className="btn primary" onClick={() => onCreate(q.trim())}>Crear producto nuevo</button>
+        </div>
+      )}
       <div className="list" style={{ marginTop: 12 }}>
         {rows.map((p) => {
           const blocked = !!barcode && !!p.ean

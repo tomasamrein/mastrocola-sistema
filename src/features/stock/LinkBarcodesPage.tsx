@@ -6,11 +6,12 @@ import { beep } from '@/lib/sound'
 import { Icon } from '@/ui/icons'
 import { useToast } from '@/ui/Toast'
 import { newKey } from '@/lib/idempotency'
-import { adjustStock, getProduct, linkBarcode, searchProducts, type ProductRow } from './api'
+import { adjustStock, getProduct, linkBarcode, searchProducts, type ProductFull, type ProductRow } from './api'
 import { useRefreshStock } from './hooks'
+import { NewProductModal, type NewProductDefaults } from './ProductModal'
 import { PickProductModal } from './PickProductModal'
 
-interface Entry { key: number; name: string; ref: string; ean: string; result: 'linked' | 'already'; added: number; stockAfter: number | null }
+interface Entry { key: number; name: string; ref: string; ean: string; result: 'linked' | 'already' | 'created'; added: number; stockAfter: number | null }
 
 const isBarcode = (s: string) => /^\d{6,}$/.test(s)
 const refOf = (p: ProductRow) => p.code ?? p.internal_ref ?? '—'
@@ -33,10 +34,11 @@ export function LinkBarcodesPage() {
   const [target, setTarget] = useState<ProductRow | null>(null)
   const [log, setLog] = useState<Entry[]>([])
   const [pick, setPick] = useState<null | { barcode: string | null; query: string }>(null)
+  const [create, setCreate] = useState<NewProductDefaults | null>(null)
 
   const focus = () => inputRef.current?.focus()
   useEffect(focus, [])
-  useEffect(() => { pickerOpen.current = !!pick; if (!pick) setTimeout(focus, 50) }, [pick])
+  useEffect(() => { pickerOpen.current = !!pick || !!create; if (!pick && !create) setTimeout(focus, 50) }, [pick, create])
 
   const units = Math.max(0, Math.floor(Number(qty) || 0))
 
@@ -111,6 +113,14 @@ export function LinkBarcodesPage() {
     }
   }
 
+  /** Producto creado a mano desde un código que no estaba en ninguna lista: ya queda con su código y su cantidad. */
+  function onCreated(p: ProductFull) {
+    setLog((l) => [{ key: ++seq.current, name: p.name, ref: p.code ?? p.internal_ref ?? '—', ean: p.ean ?? '', result: 'created' as const, added: 0, stockAfter: p.counted_at ? p.stock : null }, ...l].slice(0, 200))
+    setTarget(null)
+    beep()
+    refresh()
+  }
+
   async function onPicked(p: ProductRow) {
     const barcode = pick?.barcode ?? null
     setPick(null)
@@ -161,8 +171,8 @@ export function LinkBarcodesPage() {
                     <td><span className="pname">{e.name}</span></td>
                     <td><span className="tag">{e.ref}</span></td>
                     <td className="mono">{e.ean}</td>
-                    <td><span className={`badge ${e.result === 'linked' ? 'b-ok' : 'b-mute'}`}>{e.result === 'linked' ? 'Vinculado' : 'Ya estaba'}</span></td>
-                    <td className="r num">{e.added > 0 ? <><b>+{e.added}</b> <span className="muted">→ {e.stockAfter}</span></> : <span className="muted">—</span>}</td>
+                    <td><span className={`badge ${e.result === 'already' ? 'b-mute' : 'b-ok'}`}>{e.result === 'linked' ? 'Vinculado' : e.result === 'created' ? 'Producto nuevo' : 'Ya estaba'}</span></td>
+                    <td className="r num">{e.added > 0 ? <><b>+{e.added}</b> <span className="muted">→ {e.stockAfter}</span></> : e.result === 'created' && e.stockAfter !== null ? <b>{e.stockAfter}</b> : <span className="muted">—</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -172,7 +182,9 @@ export function LinkBarcodesPage() {
         <p className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>{log.filter((e) => e.result === 'linked').length} códigos vinculados y {log.reduce((n, e) => n + e.added, 0).toLocaleString('es-AR')} unidades sumadas al stock en esta sesión. Cada producto guarda un solo código.</p>
       </div>
 
-      <PickProductModal open={!!pick} onClose={() => setPick(null)} onPick={(p) => void onPicked(p)} barcode={pick?.barcode ?? null} initialQuery={pick?.query ?? ''} />
+      <PickProductModal open={!!pick} onClose={() => setPick(null)} onPick={(p) => void onPicked(p)} barcode={pick?.barcode ?? null} initialQuery={pick?.query ?? ''}
+        onCreate={(typed) => { const barcode = pick?.barcode ?? ''; setPick(null); setCreate({ ean: barcode, name: barcode ? '' : typed, stock: units || undefined }) }} />
+      <NewProductModal open={!!create} onClose={() => setCreate(null)} onCreated={onCreated} defaults={create ?? undefined} />
     </div>
   )
 }

@@ -7,6 +7,8 @@ const toField = (v: number | null | undefined) => (v ? String(v).replace('.', ',
 
 interface Props {
   initial: ProductFull | null
+  /** valores de partida al crear (ej.: el código de barras escaneado) */
+  defaults?: { ean?: string; name?: string; stock?: number; dictionary?: string }
   shelves: Shelf[]
   suppliers: Supplier[]
   dictionary: DictionaryEntry[]
@@ -19,20 +21,20 @@ interface Props {
   formId: string
 }
 
-export function ProductForm({ initial, shelves, suppliers, dictionary, busy, submitLabel, askStock, onSubmit, onCancel, formId }: Props) {
-  const [name, setName] = useState(initial?.name ?? '')
+export function ProductForm({ initial, defaults, shelves, suppliers, dictionary, busy, submitLabel, askStock, onSubmit, onCancel, formId }: Props) {
+  const [name, setName] = useState(initial?.name ?? defaults?.name ?? '')
   const [brand, setBrand] = useState(initial?.brand ?? '')
   const [shelf, setShelf] = useState(initial?.shelf ?? '')
-  const [ean, setEan] = useState(initial?.ean ?? '')
+  const [ean, setEan] = useState(initial?.ean ?? defaults?.ean ?? '')
   const [ref, setRef] = useState(initial?.internal_ref ?? '')
   const [min, setMin] = useState(String(initial?.min_stock ?? 0))
   const [cost, setCost] = useState(toField(initial?.cost))
   const [price, setPrice] = useState(toField(initial?.price))
-  const [stock, setStock] = useState('')
+  const [stock, setStock] = useState(defaults?.stock ? String(defaults.stock) : '')
   const [partType, setPartType] = useState(initial?.part_type ?? '')
   const [vehicle, setVehicle] = useState(initial?.vehicle ?? '')
   const [supplier, setSupplier] = useState(initial?.supplier_id ?? '')
-  const [dict, setDict] = useState(initial?.dictionary_id ?? '')
+  const [dict, setDict] = useState(initial?.dictionary_id ?? defaults?.dictionary ?? '')
   const [measure, setMeasure] = useState(initial?.measure_mm == null ? '' : String(initial.measure_mm))
   const [equiv, setEquiv] = useState(initial?.equiv_code ?? '')
   const measures = useMemo(() => {
@@ -71,12 +73,12 @@ export function ProductForm({ initial, shelves, suppliers, dictionary, busy, sub
       <input id={`${formId}-name`} className="input" data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej.: Filtro de aceite Palio 1.4" />
       <div className="fgrid">
         <div>
-          <label className="f" htmlFor={`${formId}-dict`}>Diccionario (genera el código)</label>
+          <label className="f" htmlFor={`${formId}-dict`}>Código propio / diccionario</label>
           {initial?.code ? (
             <input id={`${formId}-dict`} className="input" value={`${dictionary.find((d) => d.id === initial.dictionary_id)?.name ?? ''} · ${initial.code}`} disabled />
           ) : (
             <select id={`${formId}-dict`} className="input" value={dict} onChange={(e) => setDict(e.target.value)}>
-              <option value="">Sin clasificar (todavía sin código)</option>
+              <option value="">Sin código propio (usa el del fabricante)</option>
               {dictionary.map((d) => <option key={d.id} value={d.id}>{d.name} · {d.prefix}-</option>)}
             </select>
           )}
