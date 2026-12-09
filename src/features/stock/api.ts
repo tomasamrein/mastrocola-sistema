@@ -227,7 +227,7 @@ export async function assignDictionary(ids: string[], dictionaryId: string): Pro
   return unwrap(await supabase.rpc('assign_dictionary', { p_ids: ids, p_dictionary: dictionaryId })) as { assigned: number; skipped: number }
 }
 
-/** Mueve varios productos a una estantería (null = sin ubicación). */
+/** Mueve varios productos a una estanterÃ­a (null = sin ubicaciÃ³n). */
 export async function moveProductsToShelf(ids: string[], shelf: string | null): Promise<{ moved: number; unchanged: number }> {
   return unwrap(await supabase.rpc('move_products_to_shelf', { p_ids: ids, p_shelf: shelf })) as { moved: number; unchanged: number }
 }
