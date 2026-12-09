@@ -9,7 +9,7 @@ import { Icon } from '@/ui/icons'
 import { useToast } from '@/ui/Toast'
 import { searchProducts, type ProductRow, type SortKey, type StatusFilter, type StockFilters } from './api'
 import { DeleteModal } from './DeleteModal'
-import { AssignDictionaryModal, DictionaryModal } from './DictionaryModal'
+import { AssignDictionaryModal, DictionaryModal, MoveShelfModal } from './DictionaryModal'
 import { CatalogBrowser } from './CatalogBrowser'
 import { CatalogImportModal } from './CatalogImportModal'
 import { ImportModal } from './ImportModal'
@@ -38,7 +38,7 @@ export function StockPage() {
   const [openId, setOpenId] = useState<string | null>(null)
   const [supplier, setSupplier] = useState('')
   const [dictionaryId, setDictionaryId] = useState('')
-  const [modal, setModal] = useState<null | 'nuevo' | 'importar' | 'catalogo' | 'etiquetas' | 'eliminar' | 'diccionario' | 'clasificar'>(null)
+  const [modal, setModal] = useState<null | 'nuevo' | 'importar' | 'catalogo' | 'etiquetas' | 'eliminar' | 'diccionario' | 'clasificar' | 'estanteria'>(null)
 
   const inCatalog = status === 'catalog'
   const dq = useDebounced(q, 200)
@@ -156,6 +156,7 @@ export function StockPage() {
           <button className="btn sm" onClick={() => navigate('/stock/ingreso')}><Icon name="plus" />Ingreso masivo</button>
           <button className="btn sm" onClick={() => setModal('etiquetas')} disabled={!total || inCatalog}><Icon name="tag" />Etiquetas{selected.size ? ` (${selected.size})` : ''}</button>
           {selected.size > 0 && <button className="btn sm" onClick={() => setModal('clasificar')}>Clasificar ({selected.size})</button>}
+          {selected.size > 0 && <button className="btn sm" onClick={() => setModal('estanteria')}>Mover a estantería ({selected.size})</button>}
           {selected.size > 0 && <button className="btn sm danger" onClick={() => setModal('eliminar')}>Eliminar ({selected.size})</button>}
         </div>
 
@@ -215,6 +216,7 @@ export function StockPage() {
       <NewProductModal open={modal === 'nuevo'} onClose={() => setModal(null)} onCreated={(p) => setOpenId(p.id)} />
       <DictionaryModal open={modal === 'diccionario'} onClose={() => setModal(null)} />
       <AssignDictionaryModal open={modal === 'clasificar'} onClose={() => setModal(null)} items={[...selected.values()]} onDone={() => setSelected(new Map())} />
+      <MoveShelfModal open={modal === 'estanteria'} onClose={() => setModal(null)} items={[...selected.values()]} onDone={() => setSelected(new Map())} />
       <ImportModal open={modal === 'importar'} onClose={() => setModal(null)} />
       <CatalogImportModal open={modal === 'catalogo'} onClose={() => setModal(null)} />
       <LabelsModal open={modal === 'etiquetas'} onClose={() => setModal(null)} selected={[...selected.values()]} filters={filters} />

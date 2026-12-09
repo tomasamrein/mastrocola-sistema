@@ -4,8 +4,8 @@ import { friendlyError } from '@/lib/errors'
 import { Icon } from '@/ui/icons'
 import { Modal } from '@/ui/Modal'
 import { useToast } from '@/ui/Toast'
-import { assignDictionary, saveDictionaryEntry, type DictionaryEntry, type ProductRow } from './api'
-import { selectableEntries, useDictionary, useRefreshStock } from './hooks'
+import { assignDictionary, moveProductsToShelf, saveDictionaryEntry, type DictionaryEntry, type ProductRow } from './api'
+import { selectableEntries, useDictionary, useRefreshStock, useShelves } from './hooks'
 
 /** "Correa elástica" → "CE" · "Amortiguadores" → "AM": una sugerencia, se puede cambiar. */
 export function suggestPrefix(name: string): string {
@@ -128,6 +128,55 @@ export function AssignDictionaryModal({ open, onClose, items, onDone }: { open: 
         <div className="callout info" style={{ marginTop: 12 }}><Icon name="alert" /><div>{items.length - pending.length} ya tienen código y no se cambian: el código puede estar impreso en una etiqueta.</div></div>
       )}
       {picked && pending.length > 0 && <p className="hint">Van a recibir códigos desde {picked.prefix}-{String(1 + picked.coded).padStart(3, '0')} aproximadamente, en orden alfabético.</p>}
+      {error && <p className="err" role="alert">{error}</p>}
+    </Modal>
+  )
+}
+
+/** Mueve los productos elegidos a una estantería de una sola vez. */
+export function MoveShelfModal({ open, onClose, items, onDone }: { open: boolean; onClose: () => void; items: ProductRow[]; onDone: () => void }) {
+  const { data: shelves = [] } = useShelves()
+  const refresh = useRefreshStock()
+  const toast = useToast()
+  const [shelf, setShelf] = useState('')
+  const [clear, setClear] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const target = clear ? null : shelf
+  const ready = clear || !!shelf
+
+  async function run() {
+    if (!ready || !items.length) return
+    setBusy(true); setError('')
+    try {
+      let moved = 0
+      for (const ids of chunk(items.map((p) => p.id), 500)) moved += (await moveProductsToShelf(ids, target)).moved
+      toast(target
+        ? `${moved} ${moved === 1 ? 'producto movido' : 'productos movidos'} a ${target}`
+        : `${moved} ${moved === 1 ? 'producto quedó' : 'productos quedaron'} sin ubicación`)
+      refresh()
+      onDone()
+      onClose()
+    } catch (e) {
+      setError(friendlyError(e))
+      refresh()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title="Mover a una estantería" sub={`${items.length} ${items.length === 1 ? 'producto elegido' : 'productos elegidos'}`}
+      footer={<><button className="btn" onClick={onClose}>Cancelar</button><button className="btn primary" disabled={busy || !ready || !items.length} onClick={() => void run()}>{busy ? 'Moviendo…' : `Mover ${items.length}`}</button></>}>
+      <label className="f" htmlFor="mv-shelf">Estantería</label>
+      <select id="mv-shelf" className="input" value={shelf} disabled={clear} onChange={(e) => setShelf(e.target.value)}>
+        <option value="">Elegí una estantería…</option>
+        {shelves.map((s) => <option key={s.code} value={s.code}>{s.code} · {s.name}</option>)}
+      </select>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12 }}>
+        <input type="checkbox" checked={clear} onChange={(e) => setClear(e.target.checked)} /> Dejarlos sin ubicación
+      </label>
+      <p className="hint">Los que ya están en ese lugar no cambian. Cada movimiento queda en el historial.</p>
       {error && <p className="err" role="alert">{error}</p>}
     </Modal>
   )
