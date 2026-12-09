@@ -16,7 +16,7 @@ import { NewProductModal, ProductModal } from './ProductModal'
 import { useDictionary, useProducts, useShelves, useSummary, useSuppliers } from './hooks'
 import { StatusBadge } from './status'
 
-const VALID_STATUS: StatusFilter[] = ['all', 'uncounted', 'out', 'low', 'alert', 'ok', 'archived']
+const VALID_STATUS: StatusFilter[] = ['all', 'uncounted', 'out', 'low', 'alert', 'ok', 'archived', 'catalog']
 
 export function StockPage() {
   const navigate = useNavigate()
@@ -105,6 +105,7 @@ export function StockPage() {
     ['uncounted', 'Sin contar', summary?.uncounted],
     ['low', 'Stock bajo', summary?.low_count],
     ['out', 'Sin stock', summary?.out_count],
+    ['catalog', 'Catálogo', summary?.catalog_count],
     ['archived', 'Archivados', undefined],
   ]
 
@@ -178,7 +179,7 @@ export function StockPage() {
                   <td className="r num muted hs">{p.min_stock}</td>
                   <td className="r num">{formatMoney(toCents(p.price))}</td>
                   <td className="r num muted hs">{p.cost > 0 && p.price > 0 ? `${Math.round(marginPct(toCents(p.price), toCents(p.cost)))}%` : '—'}</td>
-                  <td>{p.active ? <StatusBadge status={p.status} /> : <span className="badge b-mute">Archivado</span>}</td>
+                  <td>{!p.active ? <span className="badge b-mute">Archivado</span> : !p.stocked ? <span className="badge b-mute">Catálogo</span> : <StatusBadge status={p.status} />}</td>
                 </tr>
               ))}
               {!rows.length && !isLoading && (

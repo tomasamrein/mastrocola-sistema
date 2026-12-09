@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase'
 
 export type StatusKey = 'ok' | 'low' | 'out' | 'uncounted'
-export type StatusFilter = 'all' | 'uncounted' | 'out' | 'low' | 'alert' | 'ok' | 'archived'
+export type StatusFilter = 'all' | 'uncounted' | 'out' | 'low' | 'alert' | 'ok' | 'archived' | 'catalog'
 export type SortKey = 'name' | 'code' | 'shelf' | 'stock' | 'price' | 'margin' | 'status'
 
 export interface ProductRow {
@@ -24,6 +24,7 @@ export interface ProductRow {
   total_count: number
   supplier: string | null
   dictionary: string | null
+  stocked: boolean
 }
 
 export interface StockFilters {
@@ -47,6 +48,7 @@ export interface StockSummary {
   units: number
   value_cost: number
   value_price: number
+  catalog_count: number
 }
 
 export interface Shelf { code: string; aisle: string; name: string; active: boolean }
@@ -152,7 +154,7 @@ export async function searchProducts(f: StockFilters, offset: number, limit = 10
 
 export async function getSummary(): Promise<StockSummary> {
   const rows = unwrap(await supabase.rpc('stock_summary')) as StockSummary[]
-  return rows[0] ?? { total: 0, uncounted: 0, out_count: 0, low_count: 0, ok_count: 0, units: 0, value_cost: 0, value_price: 0 }
+  return rows[0] ?? { total: 0, uncounted: 0, out_count: 0, low_count: 0, ok_count: 0, units: 0, value_cost: 0, value_price: 0, catalog_count: 0 }
 }
 
 export async function listShelves(): Promise<Shelf[]> {
