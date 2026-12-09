@@ -6,13 +6,14 @@ import { newKey } from '@/lib/idempotency'
 import { beep } from '@/lib/sound'
 import { Icon } from '@/ui/icons'
 import { useToast } from '@/ui/Toast'
-import { adjustStock, linkBarcode, receiveGoods, searchProducts, type ProductFull, type ProductRow } from './api'
+import { adjustStock, adoptCatalogItem, findCatalog, getProduct, linkBarcode, receiveGoods, searchProducts, type CatalogHit, type ProductFull, type ProductRow } from './api'
 import { useRefreshStock } from './hooks'
 import { NewProductModal, type NewProductDefaults } from './ProductModal'
+import { CatalogChoiceModal } from './CatalogChoiceModal'
 import { PickProductModal } from './PickProductModal'
 
 type Mode = 'count' | 'receive'
-interface Line { id: string; code: string | null; name: string; shelf: string | null; before: number; counted: boolean; qty: number }
+interface Line { id: string; code: string | null; name: string; shelf: string | null; before: number; counted: boolean; qty: number; supplier: string | null }
 
 const COPY = {
   count: {
@@ -51,10 +52,11 @@ export function ScanPage({ mode }: { mode: Mode }) {
   const [key, setKey] = useState(newKey)
   const [pick, setPick] = useState<null | { barcode: string | null; query: string }>(null)
   const [create, setCreate] = useState<NewProductDefaults | null>(null)
+  const [choose, setChoose] = useState<null | { code: string; hits: CatalogHit[] }>(null)
 
   const focus = () => inputRef.current?.focus()
   useEffect(focus, [])
-  useEffect(() => { pickerOpen.current = !!pick || !!create; if (!pick && !create) setTimeout(focus, 50) }, [pick, create])
+  useEffect(() => { pickerOpen.current = !!pick || !!create || !!choose; if (!pick && !create && !choose) setTimeout(focus, 50) }, [pick, create, choose])
 
   function addLine(p: ProductRow) {
     beep()
@@ -63,7 +65,7 @@ export function ScanPage({ mode }: { mode: Mode }) {
     setLines((ls) =>
       ls.some((l) => l.id === p.id)
         ? ls.map((l) => (l.id === p.id ? { ...l, qty: l.qty + 1 } : l))
-        : [{ id: p.id, code: p.code, name: p.name, shelf: p.shelf, before: p.stock, counted: p.counted, qty: 1 }, ...ls])
+        : [{ id: p.id, code: p.code, name: p.name, shelf: p.shelf, before: p.stock, counted: p.counted, qty: 1, supplier: p.supplier }, ...ls])
   }
 
   async function onScan() {
@@ -74,6 +76,10 @@ export function ScanPage({ mode }: { mode: Mode }) {
       const r = await searchProducts({ q: code, status: 'all', shelf: '', supplier: '', dictionary: '', sort: 'name', dir: 'asc' }, 0, 8)
       const hit = r.rows.find((x) => x.exact) ?? (!isBarcode(code) && r.rows.length === 1 ? r.rows[0] : undefined)
       if (hit) return addLine(hit)
+      // No es un producto del sistema todavía: ¿está en el catálogo de algún proveedor?
+      const cat = await findCatalog(code)
+      if (cat.length === 1 && cat[0]!.matched === 'ean') return await adopt(cat[0]!)
+      if (cat.length) return setChoose({ code, hits: cat })
       if (isBarcode(code)) return setPick({ barcode: code, query: '' })
       if (/^[A-Z]{2,5}-\d{3,}$/i.test(code)) return toast(`No existe el producto ${code}`, 'warn')
       setPick({ barcode: null, query: code })
@@ -81,6 +87,23 @@ export function ScanPage({ mode }: { mode: Mode }) {
       toast(friendlyError(e), 'bad')
     } finally {
       focus()
+    }
+  }
+
+  /** Pasa la fila del catálogo a producto del sistema (con su proveedor) y la suma a la tanda. */
+  async function adopt(h: { id: string }, barcode: string | null = null) {
+    try {
+      const r = await adoptCatalogItem(h.id, barcode && /^\d{8,14}$/.test(barcode) ? barcode : null)
+      const p = await getProduct(r.id)
+      setChoose(null)
+      beep()
+      toast(`${p.name} · ${r.supplier}`)
+      refresh()
+      addLine({ id: p.id, code: p.code, ean: p.ean, internal_ref: p.internal_ref, name: p.name, brand: p.brand, shelf: p.shelf, min_stock: p.min_stock,
+        cost: p.cost, price: p.price, stock: p.stock, counted: !!p.counted_at, status: 'ok', active: p.active, exact: true, total_count: 1,
+        supplier: r.supplier, dictionary: null, stocked: false })
+    } catch (e) {
+      toast(friendlyError(e), 'bad')
     }
   }
 
@@ -163,7 +186,7 @@ export function ScanPage({ mode }: { mode: Mode }) {
                 {lines.map((l) => (
                   <tr key={l.id} style={flash === l.id ? { background: 'var(--accent-soft)' } : undefined}>
                     <td>
-                      <span className="pname">{l.name}</span><span className="psub">{l.code ?? 'sin código'}</span>
+                      <span className="pname">{l.name}</span><span className="psub">{l.code ?? 'sin código'}{l.supplier ? ` · ${l.supplier}` : ''}</span>
                       {mode === 'receive' && !l.counted && <span className="badge b-mute" style={{ marginTop: 4 }}>Sin contar todavía</span>}
                     </td>
                     <td>{l.shelf ? <span className="tag">{l.shelf}</span> : <span className="muted">—</span>}</td>
@@ -185,8 +208,11 @@ export function ScanPage({ mode }: { mode: Mode }) {
         <p className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>{lines.length} productos · {units.toLocaleString('es-AR')} unidades. {c.note}</p>
       </div>
 
-      <PickProductModal open={!!pick} onClose={() => setPick(null)} onPick={(p) => void onPicked(p)} barcode={pick?.barcode ?? null} initialQuery={pick?.query ?? ''}
+      <PickProductModal open={!!pick} onClose={() => setPick(null)} onPick={(p) => void onPicked(p)}
+        onPickCatalog={(h) => { const bc = pick?.barcode ?? null; setPick(null); void adopt(h, bc) }} barcode={pick?.barcode ?? null} initialQuery={pick?.query ?? ''}
         onCreate={(typed) => { const barcode = pick?.barcode ?? ''; setPick(null); setCreate({ ean: barcode, name: barcode ? '' : typed }) }} />
+      <CatalogChoiceModal code={choose?.code ?? null} hits={choose?.hits ?? []} onClose={() => setChoose(null)} onPick={(h) => void adopt(h)}
+        onOther={() => { const c = choose; setChoose(null); if (c) setPick(isBarcode(c.code) ? { barcode: c.code, query: '' } : { barcode: null, query: c.code }) }} />
       <NewProductModal open={!!create} onClose={() => setCreate(null)} onCreated={onCreated} defaults={create ?? undefined} />
     </div>
   )

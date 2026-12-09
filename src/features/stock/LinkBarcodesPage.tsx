@@ -6,7 +6,7 @@ import { beep } from '@/lib/sound'
 import { Icon } from '@/ui/icons'
 import { useToast } from '@/ui/Toast'
 import { newKey } from '@/lib/idempotency'
-import { adjustStock, getProduct, linkBarcode, searchProducts, type ProductFull, type ProductRow } from './api'
+import { adjustStock, adoptCatalogItem, getProduct, linkBarcode, searchProducts, type ProductFull, type ProductRow } from './api'
 import { useRefreshStock } from './hooks'
 import { NewProductModal, type NewProductDefaults } from './ProductModal'
 import { PickProductModal } from './PickProductModal'
@@ -128,6 +128,30 @@ export function LinkBarcodesPage() {
     else chooseTarget(p)
   }
 
+  /** Artículo de una lista de proveedor: pasa al sistema con su proveedor y, si hay código escaneado, queda vinculado. */
+  async function onPickedCatalog(h: { id: string }) {
+    const barcode = pick?.barcode ?? null
+    setPick(null)
+    try {
+      const r = await adoptCatalogItem(h.id, barcode && /^\d{8,14}$/.test(barcode) ? barcode : null)
+      const p = await getProduct(r.id)
+      const row: ProductRow = { id: p.id, code: p.code, ean: p.ean, internal_ref: p.internal_ref, name: p.name, brand: p.brand, shelf: p.shelf, min_stock: p.min_stock,
+        cost: p.cost, price: p.price, stock: p.stock, counted: !!p.counted_at, status: 'ok', active: p.active, exact: true, total_count: 1,
+        supplier: r.supplier, dictionary: null, stocked: false }
+      refresh()
+      if (barcode && p.ean === barcode) {
+        beep()
+        const after = await addStock(row, units)
+        note(row, barcode, 'linked', after === null ? 0 : units, after)
+        toast(after === null ? `${p.name} · ${r.supplier} · código vinculado` : `${p.name} · ${r.supplier} · +${units} al stock (${after})`)
+      } else {
+        chooseTarget(row)
+      }
+    } catch (e) {
+      toast(friendlyError(e), 'bad')
+    }
+  }
+
   return (
     <div className="page in">
       <p className="lead">Cargá el código de barras del fabricante; si ponés una cantidad, también se suma al stock. Escaneá el envase: si el código coincide con el de un producto, se guarda solo; si es nuevo, elegís el producto y queda vinculado. O al revés: escribí el código del producto (el nuestro, el del proveedor o el nombre) y después escaneá su envase.</p>
@@ -182,7 +206,8 @@ export function LinkBarcodesPage() {
         <p className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>{log.filter((e) => e.result === 'linked').length} códigos vinculados y {log.reduce((n, e) => n + e.added, 0).toLocaleString('es-AR')} unidades sumadas al stock en esta sesión. Cada producto guarda un solo código.</p>
       </div>
 
-      <PickProductModal open={!!pick} onClose={() => setPick(null)} onPick={(p) => void onPicked(p)} barcode={pick?.barcode ?? null} initialQuery={pick?.query ?? ''}
+      <PickProductModal open={!!pick} onClose={() => setPick(null)} onPick={(p) => void onPicked(p)}
+        onPickCatalog={(h) => void onPickedCatalog(h)} barcode={pick?.barcode ?? null} initialQuery={pick?.query ?? ''}
         onCreate={(typed) => { const barcode = pick?.barcode ?? ''; setPick(null); setCreate({ ean: barcode, name: barcode ? '' : typed, stock: units || undefined }) }} />
       <NewProductModal open={!!create} onClose={() => setCreate(null)} onCreated={onCreated} defaults={create ?? undefined} />
     </div>

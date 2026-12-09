@@ -259,3 +259,39 @@ export async function deleteProducts(ids: string[]): Promise<DeleteResult> {
 export async function restoreProduct(id: string): Promise<void> {
   unwrap(await supabase.rpc('upsert_product', { p_id: id, p_data: { active: true } }))
 }
+
+// ---------------------------------------------------------------- catálogo de proveedores
+export interface CatalogImportResult { created: number; updated: number; unchanged: number; errors: { row: number; message: string }[] }
+export interface CatalogHit {
+  id: string
+  supplier_id: string
+  supplier: string
+  code: string
+  brand: string | null
+  name: string
+  ean: string | null
+  /** precio de lista sin IVA; null = el proveedor no lo informa */
+  cost: number | null
+  /** 'ean' = coincide el código de barras · 'code' = coincide el código del proveedor */
+  matched: 'ean' | 'code'
+  /** si esta fila ya es un producto del sistema */
+  product_id: string | null
+}
+
+export async function importCatalog(key: string, supplierId: string, rows: unknown[]): Promise<CatalogImportResult> {
+  return unwrap(await supabase.rpc('import_catalog', { p_key: key, p_supplier_id: supplierId, p_rows: rows as never })) as CatalogImportResult
+}
+
+export async function findCatalog(code: string): Promise<CatalogHit[]> {
+  return unwrap(await supabase.rpc('find_catalog', { p_code: code })) as CatalogHit[]
+}
+
+/** Busca en los catálogos por nombre, marca o código del proveedor (mínimo 3 letras). */
+export async function searchCatalog(q: string): Promise<Omit<CatalogHit, 'matched'>[]> {
+  return unwrap(await supabase.rpc('search_catalog', { p_q: q })) as Omit<CatalogHit, 'matched'>[]
+}
+
+/** Pasa una fila del catálogo a producto del sistema (queda con el proveedor elegido). Con `ean`, le guarda ese código de barras si no tiene. */
+export async function adoptCatalogItem(catalogId: string, ean: string | null = null): Promise<{ id: string; supplier: string; created: boolean }> {
+  return unwrap(await supabase.rpc('adopt_catalog_item', { p_catalog_id: catalogId, p_ean: ean })) as { id: string; supplier: string; created: boolean }
+}

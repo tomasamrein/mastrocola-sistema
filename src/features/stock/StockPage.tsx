@@ -10,6 +10,7 @@ import { useToast } from '@/ui/Toast'
 import { searchProducts, type ProductRow, type SortKey, type StatusFilter, type StockFilters } from './api'
 import { DeleteModal } from './DeleteModal'
 import { AssignDictionaryModal, DictionaryModal } from './DictionaryModal'
+import { CatalogImportModal } from './CatalogImportModal'
 import { ImportModal } from './ImportModal'
 import { LabelsModal } from './LabelsModal'
 import { NewProductModal, ProductModal } from './ProductModal'
@@ -36,7 +37,7 @@ export function StockPage() {
   const [openId, setOpenId] = useState<string | null>(null)
   const [supplier, setSupplier] = useState('')
   const [dictionaryId, setDictionaryId] = useState('')
-  const [modal, setModal] = useState<null | 'nuevo' | 'importar' | 'etiquetas' | 'eliminar' | 'diccionario' | 'clasificar'>(null)
+  const [modal, setModal] = useState<null | 'nuevo' | 'importar' | 'catalogo' | 'etiquetas' | 'eliminar' | 'diccionario' | 'clasificar'>(null)
 
   const dq = useDebounced(q, 200)
   const filters = useMemo<StockFilters>(() => ({ q: normalizeScan(dq), status, shelf, supplier, dictionary: dictionaryId, sort, dir }), [dq, status, shelf, supplier, dictionaryId, sort, dir])
@@ -135,6 +136,7 @@ export function StockPage() {
             <option value="-">Sin proveedor</option>
             {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.products.toLocaleString('es-AR')})</option>)}
           </select>
+          <button className="btn" onClick={() => setModal('catalogo')}><Icon name="upload" />Catálogo de proveedor</button>
           <button className="btn" onClick={() => setModal('importar')}><Icon name="upload" />Importar Excel</button>
           <button className="btn primary" onClick={() => setModal('nuevo')}><Icon name="plus" />Nuevo producto</button>
         </div>
@@ -209,6 +211,7 @@ export function StockPage() {
       <DictionaryModal open={modal === 'diccionario'} onClose={() => setModal(null)} />
       <AssignDictionaryModal open={modal === 'clasificar'} onClose={() => setModal(null)} items={[...selected.values()]} onDone={() => setSelected(new Map())} />
       <ImportModal open={modal === 'importar'} onClose={() => setModal(null)} />
+      <CatalogImportModal open={modal === 'catalogo'} onClose={() => setModal(null)} />
       <LabelsModal open={modal === 'etiquetas'} onClose={() => setModal(null)} selected={[...selected.values()]} filters={filters} />
     </div>
   )
