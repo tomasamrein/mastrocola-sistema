@@ -163,6 +163,21 @@ export async function getBusiness(): Promise<Business> {
   return rows[0] ?? { name: 'Mastrocola Repuestos', owner_name: null }
 }
 
+export interface ShelfOverview {
+  /** null = productos sin ubicación */
+  code: string | null
+  aisle: string | null
+  name: string
+  products: number
+  units: number
+  out_count: number
+  low_count: number
+  uncounted: number
+}
+export async function getShelfOverview(): Promise<ShelfOverview[]> {
+  return unwrap(await supabase.rpc('shelf_overview')) as ShelfOverview[]
+}
+
 export async function listShelves(): Promise<Shelf[]> {
   return unwrap(await supabase.from('shelves').select('code,aisle,name,active').eq('active', true).order('code')) as Shelf[]
 }

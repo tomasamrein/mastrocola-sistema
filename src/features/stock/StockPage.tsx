@@ -31,7 +31,7 @@ export function StockPage() {
     const s = params.get('estado') as StatusFilter | null
     return s && VALID_STATUS.includes(s) ? s : 'all'
   })
-  const [shelf, setShelf] = useState('')
+  const [shelf, setShelf] = useState(() => params.get('shelf') ?? '')
   const [sort, setSort] = useState<SortKey>('name')
   const [dir, setDir] = useState<'asc' | 'desc'>('asc')
   const [selected, setSelected] = useState<Map<string, ProductRow>>(new Map())
@@ -58,7 +58,7 @@ export function StockPage() {
     const a = params.get('accion')
     if (a === 'importar' || a === 'nuevo') setModal(a)
     if (params.get('buscar')) searchRef.current?.focus()
-    if (params.has('accion') || params.has('buscar') || params.has('estado')) setParams({}, { replace: true })
+    if (params.has('accion') || params.has('buscar') || params.has('estado') || params.has('shelf')) setParams({}, { replace: true })
   }, [params, setParams])
   useEffect(() => { if (!params.get('accion')) searchRef.current?.focus() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 

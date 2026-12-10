@@ -4,6 +4,7 @@ import { AppLayout } from '@/app/AppLayout'
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { HomePage } from '@/features/home/HomePage'
+import { DepositoPage } from '@/features/deposito/DepositoPage'
 import { PlaceholderPage } from '@/features/home/PlaceholderPage'
 import { LinkBarcodesPage } from '@/features/stock/LinkBarcodesPage'
 import { CountPage, ReceivePage } from '@/features/stock/ScanPage'
@@ -27,7 +28,7 @@ function Gate() {
         <Route path="stock/ingreso" element={<ReceivePage />} />
         <Route path="stock/codigos" element={<LinkBarcodesPage />} />
         <Route path="venta" element={<PlaceholderPage icon="venta" title="Nueva venta" stage="Etapa 2" text="Acá vas a escanear los repuestos, elegir el taller y emitir el remito. Llega en la próxima etapa." />} />
-        <Route path="deposito" element={<PlaceholderPage icon="deposito" title="Depósito" stage="Etapa 1 · próximamente" text="El mapa de estanterías con conteo y movimiento de repuestos." />} />
+        <Route path="deposito" element={<DepositoPage />} />
         <Route path="clientes" element={<PlaceholderPage icon="clientes" title="Clientes" stage="Etapa 2" text="Talleres, cuenta corriente y límites de crédito." />} />
         <Route path="documentos" element={<PlaceholderPage icon="documentos" title="Documentos" stage="Etapa 3" text="Remitos, presupuestos y recibos para imprimir o mandar por WhatsApp." />} />
         <Route path="metricas" element={<PlaceholderPage icon="metricas" title="Métricas" stage="Etapa 3" text="Cuánto vendés, cuánto ganás y qué se mueve." />} />
