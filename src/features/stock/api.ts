@@ -158,10 +158,10 @@ export async function getSummary(): Promise<StockSummary> {
   return rows[0] ?? { total: 0, uncounted: 0, out_count: 0, low_count: 0, ok_count: 0, units: 0, value_cost: 0, value_price: 0, catalog_count: 0 }
 }
 
-export interface Business { name: string; owner_name: string | null }
+export interface Business { name: string; owner_name: string | null; address: string | null; phone: string | null; cuit: string | null; tax_condition: string | null }
 export async function getBusiness(): Promise<Business> {
-  const rows = unwrap(await supabase.from('business').select('name,owner_name').limit(1)) as Business[]
-  return rows[0] ?? { name: 'Mastrocola Repuestos', owner_name: null }
+  const rows = unwrap(await supabase.from('business').select('name,owner_name,address,phone,cuit,tax_condition').limit(1)) as Business[]
+  return rows[0] ?? { name: 'Mastrocola Repuestos', owner_name: null, address: null, phone: null, cuit: null, tax_condition: null }
 }
 
 export interface ShelfOverview {

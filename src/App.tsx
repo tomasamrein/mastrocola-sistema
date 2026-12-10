@@ -7,6 +7,7 @@ import { HomePage } from '@/features/home/HomePage'
 import { ClientsPage } from '@/features/clients/ClientsPage'
 import { DepositoPage } from '@/features/deposito/DepositoPage'
 import { PlaceholderPage } from '@/features/home/PlaceholderPage'
+import { SalePage } from '@/features/sales/SalePage'
 import { LinkBarcodesPage } from '@/features/stock/LinkBarcodesPage'
 import { ReorderPage } from '@/features/stock/ReorderPage'
 import { CountPage, ReceivePage } from '@/features/stock/ScanPage'
@@ -30,7 +31,7 @@ function Gate() {
         <Route path="stock/ingreso" element={<ReceivePage />} />
         <Route path="stock/pedido" element={<ReorderPage />} />
         <Route path="stock/codigos" element={<LinkBarcodesPage />} />
-        <Route path="venta" element={<PlaceholderPage icon="venta" title="Nueva venta" stage="Etapa 2" text="Acá vas a escanear los repuestos, elegir el taller y emitir el remito. Llega en la próxima etapa." />} />
+        <Route path="venta" element={<SalePage />} />
         <Route path="deposito" element={<DepositoPage />} />
         <Route path="clientes" element={<ClientsPage />} />
         <Route path="documentos" element={<PlaceholderPage icon="documentos" title="Documentos" stage="Etapa 3" text="Remitos, presupuestos y recibos para imprimir o mandar por WhatsApp." />} />

@@ -41,7 +41,7 @@ export interface ClientInput {
   notes: string
 }
 
-export interface LedgerRow { at: string; kind: string; description: string; debit: number; credit: number }
+export interface LedgerRow { at: string; kind: string; src_id: string; description: string; debit: number; credit: number }
 export interface Aging { d0_15: number; d16_30: number; d31_60: number; d60_plus: number }
 
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -59,7 +59,12 @@ export async function getClient(id: string): Promise<Client> {
 }
 
 export async function getClientLedger(id: string): Promise<LedgerRow[]> {
-  return unwrap(await supabase.from('client_ledger').select('at,kind,description,debit,credit').eq('client_id', id).order('at')) as LedgerRow[]
+  return unwrap(await supabase.from('client_ledger').select('at,kind,src_id,description,debit,credit').eq('client_id', id).order('at')) as LedgerRow[]
+}
+
+export async function getClientBalance(id: string): Promise<number> {
+  const rows = unwrap(await supabase.from('client_balance').select('balance').eq('client_id', id)) as { balance: number }[]
+  return rows[0]?.balance ?? 0
 }
 
 export async function getClientAging(id: string): Promise<Aging> {

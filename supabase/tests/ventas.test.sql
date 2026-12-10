@@ -21,11 +21,11 @@ begin
     jsonb_build_object('product_id', v_p2, 'new_qty', 5),
     jsonb_build_object('product_id', v_p0, 'new_qty', 5)), 'test');
 
-  -- Contado con 10 % de descuento: 2 x 1000,50 + 1 x 2000 = 4001,00 → 3600,90
+  -- Contado con 10 % de descuento: 2 x 1000,50 + 1 x 2000 = 4001,00 → 3601 (peso entero)
   s1 := create_sale(v_key, null, 'contado', 'efectivo', 10,
          jsonb_build_array(jsonb_build_object('product_id', v_p1, 'qty', 2), jsonb_build_object('product_id', v_p2, 'qty', 1)));
   assert (s1->>'subtotal')::numeric = 4001.00, 'subtotal ' || (s1->>'subtotal');
-  assert (s1->>'total')::numeric = 3600.90, 'total con descuento ' || (s1->>'total');
+  assert (s1->>'total')::numeric = 3601, 'total con descuento ' || (s1->>'total');
   assert (select stock from products where id = v_p1) = 8, 'bajó el stock de la bujía';
   assert (select stock from products where id = v_p2) = 4, 'bajó el stock del filtro';
   assert (select count(*) from stock_movements where ref_id = (s1->>'id')::uuid and type = 'venta') = 2, 'dos movimientos de venta';

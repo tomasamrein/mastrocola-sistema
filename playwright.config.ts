@@ -12,5 +12,5 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: 'http://localhost:5199', locale: 'es-AR', timezoneId: 'America/Argentina/Buenos_Aires', trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: { command: 'npm run dev -- --port 5199 --strictPort', url: 'http://localhost:5199', reuseExistingServer: false, timeout: 60_000 },
+  webServer: { command: 'npm run dev -- --port 5199 --strictPort --bypass-lock', url: 'http://localhost:5199', reuseExistingServer: false, timeout: 60_000 },
 })

@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getClient, getClientAging, getClientLedger, listClients, type ClientFilter } from './api'
+import { getClient, getClientAging, getClientBalance, getClientLedger, listClients, type ClientFilter } from './api'
 
 export function useClients(q: string, filter: ClientFilter) {
   return useInfiniteQuery({
@@ -14,11 +14,12 @@ export function useClients(q: string, filter: ClientFilter) {
 }
 export const useClient = (id: string | null) => useQuery({ queryKey: ['client', id], queryFn: () => getClient(id!), enabled: !!id })
 export const useClientLedger = (id: string | null) => useQuery({ queryKey: ['client-ledger', id], queryFn: () => getClientLedger(id!), enabled: !!id })
+export const useClientBalance = (id: string | null) => useQuery({ queryKey: ['client-balance', id], queryFn: () => getClientBalance(id!), enabled: !!id })
 export const useClientAging = (id: string | null) => useQuery({ queryKey: ['client-aging', id], queryFn: () => getClientAging(id!), enabled: !!id })
 
 export function useRefreshClients() {
   const qc = useQueryClient()
   return () => {
-    for (const k of ['clients', 'client', 'client-ledger', 'client-aging']) void qc.invalidateQueries({ queryKey: [k] })
+    for (const k of ['clients', 'client', 'client-ledger', 'client-aging', 'client-balance', 'client-sales', 'client-products']) void qc.invalidateQueries({ queryKey: [k] })
   }
 }

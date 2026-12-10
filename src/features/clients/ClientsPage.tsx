@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { creditUse, formatCuit, withRunningBalance } from '@/domain/clients'
 import { formatShortDateTime } from '@/lib/dates'
 import { formatMoney, toCents } from '@/lib/money'
@@ -7,6 +7,10 @@ import { useDebounced } from '@/lib/useDebounced'
 import { Icon } from '@/ui/icons'
 import type { ClientFilter, ClientRow } from './api'
 import { ClientFormModal } from './ClientForm'
+import { METHOD_LABEL } from '../sales/api'
+import { useClientProducts, useClientSales } from '../sales/hooks'
+import { PaymentModal } from '../sales/PaymentModal'
+import { SaleModal } from '../sales/SaleModal'
 import { useClient, useClientAging, useClientLedger, useClients } from './hooks'
 
 const FILTERS: { key: ClientFilter; label: string }[] = [
@@ -81,68 +85,111 @@ function ClientItem({ c, active, onClick }: { c: ClientRow; active: boolean; onC
   )
 }
 
+type Tab = 'cc' | 'compras' | 'prods'
+const TABS: [Tab, string][] = [['cc', 'Cuenta corriente'], ['compras', 'Compras'], ['prods', 'Qué compra']]
+const dayMonth = (iso: string) => formatShortDateTime(iso).split(' ')[0]
+
 function ClientDetail({ id, onEdit }: { id: string; onEdit: () => void }) {
+  const navigate = useNavigate()
+  const [tab, setTab] = useState<Tab>('cc')
+  const [paying, setPaying] = useState(false)
+  const [viewSale, setViewSale] = useState<string | null>(null)
   const { data: c } = useClient(id)
   const { data: ledger = [] } = useClientLedger(id)
   const { data: aging } = useClientAging(id)
+  const { data: sales = [] } = useClientSales(id)
+  const { data: products = [] } = useClientProducts(id, tab === 'prods')
   if (!c) return null
 
-  const lines = withRunningBalance(ledger.map((l) => ({ at: l.at, description: l.description, debit: toCents(l.debit), credit: toCents(l.credit) })))
+  const lines = withRunningBalance(ledger.map((l) => ({ at: l.at, kind: l.kind, srcId: l.src_id, description: l.description, debit: toCents(l.debit), credit: toCents(l.credit) })))
   const balance = lines.length ? lines[lines.length - 1]!.balance : 0
   const use = creditUse(balance, toCents(c.credit_limit))
   const tramos: [string, number][] = [['0 a 15 días', aging?.d0_15 ?? 0], ['16 a 30', aging?.d16_30 ?? 0], ['31 a 60', aging?.d31_60 ?? 0], ['Más de 60', aging?.d60_plus ?? 0]]
   const stateBadge = use.state === 'over' ? <span className="badge b-out">Pasó el límite</span> : use.state === 'near' ? <span className="badge b-low">Cerca del límite</span> : balance > 0 ? <span className="badge b-info">Con deuda</span> : <span className="badge b-ok">Al día</span>
+  const lastBuy = sales[0]?.at
+  const maxRev = Math.max(...products.map((p) => p.revenue), 1)
 
   return (
     <div className="card">
-      <h2>
-        {c.name} {stateBadge}
-        <span className="row"><button className="btn sm" onClick={onEdit}><Icon name="edit" />Editar</button></span>
-      </h2>
-      <p className="muted" style={{ marginBottom: 14 }}>
+      <h2>{c.name} {stateBadge}</h2>
+      <p className="muted" style={{ marginBottom: 4 }}>
         {[c.city, c.phone, c.cuit ? `CUIT ${formatCuit(c.cuit)}` : null].filter(Boolean).join(' · ') || 'Sin datos de contacto'}
       </p>
+      <div className="cl-acts">
+        <button className="btn primary" onClick={() => setPaying(true)}><Icon name="cash" />Registrar pago</button>
+        <button className="btn" onClick={() => navigate(`/venta?cliente=${id}`)}><Icon name="venta" />Nueva venta</button>
+        <button className="btn ghost" onClick={onEdit}><Icon name="edit" />Editar</button>
+      </div>
 
-      <div className="grid g3" style={{ marginBottom: 14 }}>
-        <div className="tile"><small>Debe</small><b className="num">{balance < 0 ? `a favor ${formatMoney(-balance)}` : formatMoney(balance)}</b></div>
-        <div className="tile"><small>Límite de crédito</small><b className="num">{use.state === 'none' ? 'Sin límite' : formatMoney(toCents(c.credit_limit))}</b>
-          <em>{use.available !== null ? (use.available >= 0 ? `Disponible ${formatMoney(use.available)}` : `Se pasó ${formatMoney(-use.available)}`) : 'No alerta'}</em></div>
-        <div className={`tile ${(aging?.d60_plus ?? 0) > 0 ? 'alert' : ''}`}><small>Más de 60 días</small><b className="num">{formatMoney(toCents(aging?.d60_plus ?? 0))}</b></div>
+      <div className="kv">
+        <div><small>Saldo a pagar</small><b className="num" style={balance > 0 ? undefined : { color: 'var(--good)' }}>{balance < 0 ? `a favor ${formatMoney(-balance)}` : balance > 0 ? formatMoney(balance) : 'Al día'}</b></div>
+        <div><small>Límite de crédito</small><b className="num">{use.state === 'none' ? 'Sin límite' : formatMoney(toCents(c.credit_limit))}</b></div>
+        <div><small>Disponible</small><b className="num" style={use.state === 'over' ? { color: 'var(--bad)' } : undefined}>{use.available === null ? '—' : formatMoney(Math.max(use.available, 0))}</b></div>
+        <div><small>Última compra</small><b>{lastBuy ? new Date(lastBuy).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', timeZone: 'America/Argentina/Buenos_Aires' }) : '—'}</b></div>
       </div>
 
       {use.state !== 'none' && (
-        <div style={{ marginBottom: 14 }} aria-label={`Usó el ${Math.round(use.pct)} % del crédito`}>
-          <div style={{ height: 8, borderRadius: 99, background: 'var(--surface-2)', overflow: 'hidden' }}>
-            <div style={{ width: `${Math.min(100, use.pct)}%`, height: '100%', background: use.state === 'over' ? 'var(--bad)' : use.state === 'near' ? 'var(--warn)' : 'var(--good)' }} />
-          </div>
+        <div aria-label={`Usó el ${Math.round(use.pct)} % del crédito`}>
+          <div className={`pbar ${use.state === 'over' ? 'bad' : use.state === 'near' ? 'warn' : ''}`}><i style={{ width: `${Math.min(100, use.pct)}%` }} /></div>
+          <div className="row muted" style={{ fontSize: 12, margin: '6px 0 10px' }}><span>{Math.round(use.pct)}% del límite usado</span></div>
         </div>
       )}
 
-      <h3 style={{ fontSize: 13, margin: '0 0 6px' }}>Antigüedad de la deuda</h3>
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(4,minmax(0,1fr))', marginBottom: 16, gap: 8 }}>
-        {tramos.map(([label, v]) => (
-          <div key={label} className="tile" style={{ padding: '10px 12px' }}><small>{label}</small><b className="num" style={{ fontSize: 16 }}>{formatMoney(toCents(v))}</b></div>
-        ))}
+      {balance > 0 && (
+        <div className="aging">
+          {tramos.map(([label, v], i) => <div key={label} className={i >= 2 && v > 0 ? 'hot' : ''}><small>{label}</small><b className="num">{formatMoney(toCents(v))}</b></div>)}
+        </div>
+      )}
+
+      <div className="tabs" role="tablist">
+        {TABS.map(([k, label]) => <button key={k} role="tab" aria-pressed={tab === k} onClick={() => setTab(k)}>{label}</button>)}
       </div>
 
-      <h3 style={{ fontSize: 13, margin: '0 0 6px' }}>Cuenta corriente</h3>
-      {lines.length === 0 ? <div className="empty"><b>Sin movimientos</b>Las ventas a cuenta y los pagos van a aparecer acá.</div> : (
+      {tab === 'cc' && (lines.length === 0 ? <div className="empty"><b>Sin movimientos</b>Las ventas a cuenta y los pagos van a aparecer acá.</div> : (
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>Fecha</th><th>Detalle</th><th className="r">Debe</th><th className="r">Haber</th><th className="r">Saldo</th></tr></thead>
             <tbody>
-              {[...lines].reverse().map((l, i) => (
-                <tr key={i}>
-                  <td>{formatShortDateTime(l.at).split(' ')[0]}</td><td>{l.description}</td>
-                  <td className="r num">{l.debit ? formatMoney(l.debit) : ''}</td><td className="r num">{l.credit ? formatMoney(l.credit) : ''}</td>
+              {[...lines].reverse().slice(0, 60).map((l) => (
+                <tr key={`${l.kind}-${l.srcId}`} {...(l.kind === 'sale' ? { 'data-a': 'doc', tabIndex: 0, onClick: () => setViewSale(l.srcId), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') setViewSale(l.srcId) } } : {})}>
+                  <td className="num">{dayMonth(l.at)}</td><td>{l.description}</td>
+                  <td className="r num">{l.debit ? formatMoney(l.debit) : ''}</td><td className="r num money-in">{l.credit ? formatMoney(l.credit) : ''}</td>
                   <td className="r num"><b>{formatMoney(l.balance)}</b></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      )}
+      ))}
+
+      {tab === 'compras' && (sales.length === 0 ? <div className="empty"><b>Todavía no compró</b>Las ventas que le hagas van a aparecer acá.</div> : (
+        <div className="list">
+          {sales.map((s) => (
+            <div key={s.id} className="li click" role="button" tabIndex={0} onClick={() => setViewSale(s.id)} onKeyDown={(e) => { if (e.key === 'Enter') setViewSale(s.id) }}>
+              <div className="t"><b>{s.summary}</b><span>{formatShortDateTime(s.at)} · Remito {s.number}</span></div>
+              <span className={`badge ${s.payment_type === 'cuenta' ? 'b-low' : 'b-ok'}`}>{s.payment_type === 'cuenta' ? 'Cuenta corriente' : METHOD_LABEL[s.payment_method!]}</span>
+              <b className="num">{formatMoney(toCents(s.total))}</b>
+            </div>
+          ))}
+        </div>
+      ))}
+
+      {tab === 'prods' && (products.length === 0 ? <div className="empty"><b>Todavía no compró</b>Acá vas a ver qué repuestos se lleva más.</div> : (
+        <div>
+          {products.map((p, i) => (
+            <div className="rank" key={p.product_id}>
+              <span className="n">{i + 1}</span>
+              <span className="nm" title={p.name}>{p.name}<span className="muted" style={{ fontSize: 11.5 }}> · última {dayMonth(p.last_at)}</span></span>
+              <div className="pbar"><i style={{ width: `${(p.revenue / maxRev) * 100}%` }} /></div>
+              <span className="u num">{p.units} u.</span>
+            </div>
+          ))}
+        </div>
+      ))}
+
       {c.notes && <p className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>{c.notes}</p>}
+      {paying && <PaymentModal clientId={id} clientName={c.name} balance={balance / 100} onClose={() => setPaying(false)} />}
+      {viewSale && <SaleModal id={viewSale} onClose={() => setViewSale(null)} />}
     </div>
   )
 }
