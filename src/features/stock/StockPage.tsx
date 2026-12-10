@@ -139,6 +139,7 @@ export function StockPage() {
             {!inCatalog && <option value="-">Sin proveedor</option>}
             {suppliers.map((s) => <option key={s.id} value={s.id}>{inCatalog ? s.name : `${s.name} (${s.products.toLocaleString('es-AR')})`}</option>)}
           </select>
+          <button className="btn" onClick={() => navigate('/stock/pedido')}><Icon name="truck" />Pedido sugerido</button>
           <button className="btn" onClick={() => setModal('catalogo')}><Icon name="upload" />Catálogo de proveedor</button>
           <button className="btn" onClick={() => setModal('importar')}><Icon name="upload" />Importar Excel</button>
           <button className="btn primary" onClick={() => setModal('nuevo')}><Icon name="plus" />Nuevo producto</button>

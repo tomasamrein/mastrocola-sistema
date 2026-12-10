@@ -1,3 +1,4 @@
+import type { ReorderRow } from '@/domain/reorder'
 import { supabase } from '@/lib/supabase'
 
 export type StatusKey = 'ok' | 'low' | 'out' | 'uncounted'
@@ -176,6 +177,15 @@ export interface ShelfOverview {
 }
 export async function getShelfOverview(): Promise<ShelfOverview[]> {
   return unwrap(await supabase.rpc('shelf_overview')) as ShelfOverview[]
+}
+
+export async function getReorderPlan(): Promise<ReorderRow[]> {
+  return unwrap(await supabase.rpc('reorder_plan')) as ReorderRow[]
+}
+
+export async function saveSupplierPhone(id: string, phone: string): Promise<void> {
+  const res = await supabase.from('suppliers').update({ phone: phone.trim() || null }).eq('id', id)
+  if (res.error) throw new Error(res.error.message)
 }
 
 export async function listShelves(): Promise<Shelf[]> {
