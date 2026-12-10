@@ -25,7 +25,7 @@ Fuera de alcance (acordado): ARCA/AFIP, app nativa, módulo de compras, web cat�
 Casi todo es probar, no programar.
 
 1. **Prueba con lector real** (Code 39 y EAN): escanear en Contar stock, Ingreso masivo y Cargar códigos. Verificar que el lector no cambia guiones ni teclado.
-2. **Casos del catálogo a probar a mano:** EAN de un solo proveedor, EAN de varios (aparece el aviso para elegir), artículo de Bramco buscado por nombre, producto que no está en ninguna lista (alta manual), producto sin código de barras (código propio MAS-001 y etiqueta).
+2. **Casos del catálogo a probar a mano:** EAN de un solo proveedor, EAN de varios (aparece el aviso para elegir), artículo de Bramco buscado por nombre, producto que no está en ninguna lista (alta manual), producto sin código de barras (código propio del diccionario, ej. CE-001, y etiqueta).
 3. **Precio de venta.** Los catálogos traen costo de lista sin IVA, pero un producto necesita precio para vender. Decidir la regla (ver duda A) antes de la Etapa 2.
 4. **Costos de los 71 productos de Arcore:** hoy están en 0. Recargar la lista de Arcore desde "Catálogo de proveedor" o completarlos.
 5. **Configuración pendiente (no es código):** desactivar registros públicos en Supabase Auth, crear el usuario único, activar protección de contraseñas filtradas, vaciar productos de prueba antes de la carga real.
