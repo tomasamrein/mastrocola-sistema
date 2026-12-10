@@ -1,0 +1,73 @@
+import { supabase } from '@/lib/supabase'
+
+export type ClientFilter = 'all' | 'debt' | 'overdue' | 'over'
+
+export interface ClientRow {
+  id: string
+  name: string
+  city: string | null
+  phone: string | null
+  cuit: string | null
+  credit_limit: number
+  balance: number
+  overdue: number
+  oldest_days: number | null
+  over_limit: boolean
+  active: boolean
+  total_count: number
+}
+
+export interface Client {
+  id: string
+  name: string
+  city: string | null
+  phone: string | null
+  cuit: string | null
+  credit_limit: number
+  opening_balance: number
+  opening_date: string
+  notes: string | null
+  active: boolean
+}
+
+export interface ClientInput {
+  name: string
+  city: string
+  phone: string
+  cuit: string
+  credit_limit: number
+  opening_balance: number
+  opening_date: string
+  notes: string
+}
+
+export interface LedgerRow { at: string; kind: string; description: string; debit: number; credit: number }
+export interface Aging { d0_15: number; d16_30: number; d31_60: number; d60_plus: number }
+
+function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message)
+  return res.data as T
+}
+
+export async function listClients(q: string, filter: ClientFilter, offset: number, limit = 100): Promise<{ rows: ClientRow[]; total: number }> {
+  const rows = unwrap(await supabase.rpc('list_clients', { p_q: q, p_filter: filter, p_limit: limit, p_offset: offset })) as ClientRow[]
+  return { rows, total: rows[0]?.total_count ?? 0 }
+}
+
+export async function getClient(id: string): Promise<Client> {
+  return unwrap(await supabase.from('clients').select('id,name,city,phone,cuit,credit_limit,opening_balance,opening_date,notes,active').eq('id', id).single()) as Client
+}
+
+export async function getClientLedger(id: string): Promise<LedgerRow[]> {
+  return unwrap(await supabase.from('client_ledger').select('at,kind,description,debit,credit').eq('client_id', id).order('at')) as LedgerRow[]
+}
+
+export async function getClientAging(id: string): Promise<Aging> {
+  const rows = unwrap(await supabase.rpc('client_aging', { p_id: id })) as Aging[]
+  return rows[0] ?? { d0_15: 0, d16_30: 0, d31_60: 0, d60_plus: 0 }
+}
+
+/** supabase-js omite los `undefined`: acá todo viaja con valor explícito. */
+export async function saveClient(id: string | null, d: Partial<ClientInput> & { active?: boolean }): Promise<Client> {
+  return unwrap(await supabase.rpc('upsert_client', { p_id: id, p_data: d })) as Client
+}

@@ -3,8 +3,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { matchCommands, type Command } from '@/domain/palette'
 import { normalizeScan } from '@/domain/scan'
+import { listClients } from '@/features/clients/api'
 import { searchProducts, type StockFilters } from '@/features/stock/api'
 import { StatusBadge } from '@/features/stock/status'
+import { formatMoney, toCents } from '@/lib/money'
 import { useDebounced } from '@/lib/useDebounced'
 import { Icon } from '@/ui/icons'
 import { Modal } from '@/ui/Modal'
@@ -20,6 +22,7 @@ const COMMANDS: (Command & { to?: string })[] = [
   { id: 'metricas', label: 'Métricas', keywords: 'ganancia ventas', group: 'Ir a', to: '/metricas' },
   { id: 'ajustes', label: 'Ajustes', keywords: 'configuracion negocio', group: 'Ir a', to: '/ajustes' },
   { id: 'nuevo', label: 'Nuevo producto', keywords: 'crear alta', group: 'Acciones', to: '/stock?accion=nuevo' },
+  { id: 'cliente-nuevo', label: 'Nuevo cliente', keywords: 'taller alta crear', group: 'Acciones', to: '/clientes' },
   { id: 'conteo', label: 'Contar stock', keywords: 'inventario escanear', group: 'Acciones', to: '/stock/conteo' },
   { id: 'ingreso', label: 'Ingreso de mercadería', keywords: 'ingreso masivo recibir', group: 'Acciones', to: '/stock/ingreso' },
   { id: 'codigos', label: 'Cargar códigos de barras', keywords: 'vincular ean', group: 'Acciones', to: '/stock/codigos' },
@@ -46,6 +49,13 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     staleTime: 15_000,
   })
 
+  const { data: clientsData } = useQuery({
+    queryKey: ['palette-clients', term],
+    enabled: open && term.length >= 2,
+    queryFn: () => listClients(term, 'all', 0, 4),
+    staleTime: 15_000,
+  })
+
   const items = useMemo<Item[]>(() => {
     const go = (to: string) => () => { onClose(); navigate(to) }
     const prods: Item[] = (term.length >= 2 ? data?.rows ?? [] : []).map((p) => ({
@@ -53,12 +63,17 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       sub: `${p.code ?? 'sin código'}${p.brand ? ` · ${p.brand}` : ''}${p.shelf ? ` · ${p.shelf}` : ''} · ${p.counted ? `hay ${p.stock}` : 'sin contar'}`,
       status: p.status, run: go(`/stock?ficha=${p.id}`),
     }))
+    const clients: Item[] = (term.length >= 2 ? clientsData?.rows ?? [] : []).map((c) => ({
+      key: `cl-${c.id}`, group: 'Clientes', label: c.name,
+      sub: `${c.city ?? 'Sin localidad'}${c.balance > 0 ? ` · debe ${formatMoney(toCents(c.balance))}` : ''}`,
+      run: go(`/clientes?id=${c.id}`),
+    }))
     const cmds: Item[] = matchCommands(q, COMMANDS).map((c) => ({
       key: `c-${c.id}`, group: c.group, label: c.label,
       run: c.id === 'tema' ? () => { toggle(); onClose() } : go((c as (typeof COMMANDS)[number]).to ?? '/'),
     }))
-    return [...prods, ...cmds]
-  }, [data, term, q, navigate, onClose, toggle])
+    return [...prods, ...clients, ...cmds]
+  }, [data, clientsData, term, q, navigate, onClose, toggle])
 
   useEffect(() => { setCursor(0) }, [q, data])
   useEffect(() => { if (open) setQ('') }, [open])
