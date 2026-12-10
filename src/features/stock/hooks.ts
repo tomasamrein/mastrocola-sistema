@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { countCatalog, getEquivalents, listCatalog, getMovements, getProduct, getSummary, listDictionary, listShelves, listSuppliers, searchProducts, type StockFilters } from './api'
+import { countCatalog, getBusiness, getEquivalents, listCatalog, getMovements, getProduct, getSummary, listDictionary, listShelves, listSuppliers, searchProducts, type StockFilters } from './api'
 
+export const useBusiness = () => useQuery({ queryKey: ['business'], queryFn: getBusiness, staleTime: 10 * 60_000 })
 export const useSummary = () => useQuery({ queryKey: ['summary'], queryFn: getSummary })
 export const useShelves = () => useQuery({ queryKey: ['shelves'], queryFn: listShelves, staleTime: 5 * 60_000 })
 export const useSuppliers = () => useQuery({ queryKey: ['suppliers'], queryFn: listSuppliers, staleTime: 60_000 })

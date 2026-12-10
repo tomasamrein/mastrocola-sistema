@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { useSummary } from '@/features/stock/hooks'
+import { useBusiness, useSummary } from '@/features/stock/hooks'
 import { supabase } from '@/lib/supabase'
 import { Icon, type IconName } from '@/ui/icons'
 import { Modal } from '@/ui/Modal'
@@ -35,6 +35,8 @@ export function AppLayout() {
   const navigate = useNavigate()
   const { theme, toggle } = useTheme()
   const summary = useSummary()
+  const { data: biz } = useBusiness()
+  const initials = (biz?.owner_name ?? 'M').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()
   const [more, setMore] = useState(false)
   const alerts = (summary.data?.out_count ?? 0) + (summary.data?.low_count ?? 0)
   const title = titleFor(pathname)
@@ -75,8 +77,8 @@ export function AppLayout() {
         </nav>
         <div className="spacer" />
         <div className="who">
-          <div className="av">NM</div>
-          <div><b>Nico Mastrocola</b><span>Dueño</span></div>
+          <div className="av">{initials}</div>
+          <div><b>{biz?.owner_name ?? 'Mi negocio'}</b><span>{biz?.name ?? ''}</span></div>
           <button type="button" onClick={() => void supabase.auth.signOut()}>Salir</button>
         </div>
       </aside>

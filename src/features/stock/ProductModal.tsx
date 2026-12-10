@@ -14,12 +14,12 @@ import { Label } from './Label'
 import { ProductForm } from './ProductForm'
 import { useDictionary, useEquivalents, useMovements, useProduct, useRefreshStock, useShelves, useSuppliers } from './hooks'
 import { StatusBadge, statusOf } from './status'
+import { formatShortDateTime } from '@/lib/dates'
 
 const MOVE_LABEL: Record<Movement['type'], [string, string]> = {
   venta: ['Venta', 'b-info'], ingreso: ['Ingreso', 'b-ok'], ajuste: ['Ajuste', 'b-low'], devolucion: ['Devolución', 'b-ok'],
 }
-const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' })
+const fmtDate = formatShortDateTime
 
 type Tab = 'res' | 'mov' | 'edit'
 

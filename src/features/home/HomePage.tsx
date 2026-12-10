@@ -1,21 +1,22 @@
 import { useNavigate } from 'react-router'
 import { formatMoney, toCents } from '@/lib/money'
 import { Icon } from '@/ui/icons'
-import { useSummary } from '../stock/hooks'
+import { formatLongDate, greeting } from '@/lib/dates'
+import { useBusiness, useSummary } from '../stock/hooks'
 
 const n = (v: number) => v.toLocaleString('es-AR')
 
 export function HomePage() {
   const navigate = useNavigate()
   const { data: s, isLoading, error } = useSummary()
-  const hour = new Date().getHours()
-  const greet = hour < 12 ? 'Buen día' : hour < 20 ? 'Buenas tardes' : 'Buenas noches'
-  const today = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Argentina/Buenos_Aires' })
+  const { data: biz } = useBusiness()
+  const firstName = biz?.owner_name?.split(' ')[0]
+  const today = formatLongDate()
   const reponer = (s?.out_count ?? 0) + (s?.low_count ?? 0)
 
   return (
     <div className="page in">
-      <p className="lead">{greet}, Nico. {today.charAt(0).toUpperCase() + today.slice(1)}: esto es lo que hay en el depósito.</p>
+      <p className="lead">{greeting()}{firstName ? `, ${firstName}` : ''}. {today.charAt(0).toUpperCase() + today.slice(1)}: esto es lo que hay en el depósito.</p>
 
       <div className="qa">
         <button className="btn primary lg" onClick={() => navigate('/stock?accion=importar')}><Icon name="upload" />Cargar productos desde Excel</button>
