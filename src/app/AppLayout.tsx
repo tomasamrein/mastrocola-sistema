@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { AlertsBell } from './AlertsBell'
 import { useBusiness, useSummary } from '@/features/stock/hooks'
 import { supabase } from '@/lib/supabase'
 import { Icon, type IconName } from '@/ui/icons'
@@ -94,6 +95,7 @@ export function AppLayout() {
           <span className="sp" />
           <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
             <button type="button" className="ibtn mob" onClick={() => navigate('/stock?buscar=1')} aria-label="Buscar"><Icon name="search" /></button>
+            <AlertsBell />
             <button type="button" className="ibtn" onClick={toggle} aria-label="Cambiar tema" title="Tema claro / oscuro"><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
             <button type="button" className="btn primary hide-m" onClick={() => navigate('/venta')}><Icon name="plus" />Nueva venta</button>
           </div>
