@@ -4,7 +4,6 @@ import { countDiffs, groupByAisle, shelfLevel } from '@/domain/shelves'
 import { friendlyError } from '@/lib/errors'
 import { newKey } from '@/lib/idempotency'
 import { formatMoney, toCents } from '@/lib/money'
-import { Barcode } from '@/ui/Barcode'
 import { Icon } from '@/ui/icons'
 import { Modal } from '@/ui/Modal'
 import { usePrint } from '@/ui/Print'
@@ -41,11 +40,10 @@ export function DepositoPage() {
   const printLabel = () => {
     if (!sel) return
     print(
-      <div className="label" style={{ width: 340, textAlign: 'center' }}>
-        <div style={{ font: '700 54px var(--font)', letterSpacing: '-.03em' }}>{sel}</div>
-        <b style={{ fontSize: 14 }}>{current?.name}</b>
-        <Barcode code={`EST-${sel}`} height={40} />
-        <div className="sh">EST-{sel}</div>
+      <div className="label" style={{ width: 340, textAlign: 'center', padding: '14px 12px' }}>
+        <div style={{ font: '600 15px var(--font)', letterSpacing: '.08em', textTransform: 'uppercase' }}>Estantería</div>
+        <div style={{ font: '700 72px/1 var(--font)', letterSpacing: '-.03em', margin: '4px 0 8px' }}>{sel}</div>
+        {current?.name && <b style={{ fontSize: 18, lineHeight: 1.2 }}>{current.name}</b>}
       </div>,
     )
   }

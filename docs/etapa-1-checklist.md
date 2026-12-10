@@ -11,7 +11,7 @@ Lo automático (Vitest, SQL y Playwright) cubre la lógica y los flujos básicos
 
 ## Impresora
 - [ ] **Etiquetas de producto**: nombre y código legibles, el lector las lee impresas; ajustar tamaño de etiqueta.
-- [ ] **Etiqueta de estante** (Depósito → elegir estante → "Etiqueta del estante"): el lector lee `EST-A-1`.
+- [ ] **Etiqueta de estante** (Depósito → elegir estante → "Etiqueta del estante"): dice "Estantería A-1" y la categoría que guarda, sin código de barras.
 
 ## Catálogo de proveedores
 - [ ] EAN que está en un solo proveedor: pasa directo al sistema.
