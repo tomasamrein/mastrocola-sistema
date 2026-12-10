@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { AlertsBell } from './AlertsBell'
+import { CommandPalette } from './CommandPalette'
 import { useBusiness, useSummary } from '@/features/stock/hooks'
 import { supabase } from '@/lib/supabase'
 import { Icon, type IconName } from '@/ui/icons'
@@ -40,6 +41,7 @@ export function AppLayout() {
   const { data: biz } = useBusiness()
   const initials = (biz?.owner_name ?? 'M').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()
   const [more, setMore] = useState(false)
+  const [palette, setPalette] = useState(false)
   const alerts = (summary.data?.out_count ?? 0) + (summary.data?.low_count ?? 0)
   const title = titleFor(pathname)
 
@@ -52,8 +54,8 @@ export function AppLayout() {
     const onKey = (e: KeyboardEvent) => {
       const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((e.target as HTMLElement).tagName)
       if (e.key === 'F2') { e.preventDefault(); navigate('/venta') }
-      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); navigate('/stock?buscar=1') }
-      else if (e.key === '/' && !typing && !document.querySelector('[role=dialog]')) { e.preventDefault(); navigate('/stock?buscar=1') }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((o) => !o) }
+      else if (e.key === '/' && !typing && !document.querySelector('[role=dialog]')) { e.preventDefault(); setPalette(true) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -88,14 +90,14 @@ export function AppLayout() {
       <main className="main">
         <header className="bar">
           <h1>{title}</h1>
-          <button className="searchbtn" type="button" onClick={() => navigate('/stock?buscar=1')} aria-label="Buscar un repuesto">
+          <button className="searchbtn" type="button" onClick={() => setPalette(true)} aria-label="Buscar un repuesto">
             <Icon name="search" />
             <span>Buscar repuesto por nombre o código…</span>
             <kbd>Ctrl K</kbd>
           </button>
           <span className="sp" />
           <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
-            <button type="button" className="ibtn mob" onClick={() => navigate('/stock?buscar=1')} aria-label="Buscar"><Icon name="search" /></button>
+            <button type="button" className="ibtn mob" onClick={() => setPalette(true)} aria-label="Buscar"><Icon name="search" /></button>
             <AlertsBell />
             <button type="button" className="ibtn" onClick={toggle} aria-label="Cambiar tema" title="Tema claro / oscuro"><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
             <button type="button" className="btn primary hide-m" onClick={() => navigate('/venta')}><Icon name="plus" />Nueva venta</button>
@@ -111,6 +113,8 @@ export function AppLayout() {
         <NavLink to="/clientes"><Icon name="clientes" />Clientes</NavLink>
         <button type="button" onClick={() => setMore(true)}><Icon name="dots" />Más</button>
       </nav>
+
+      <CommandPalette open={palette} onClose={() => setPalette(false)} />
 
       <Modal open={more} onClose={() => setMore(false)} title="Más opciones" size="sm">
         <div className="list">

@@ -57,8 +57,10 @@ export function StockPage() {
   useEffect(() => {
     const a = params.get('accion')
     if (a === 'importar' || a === 'nuevo') setModal(a)
+    const ficha = params.get('ficha')
+    if (ficha) setOpenId(ficha)
     if (params.get('buscar')) searchRef.current?.focus()
-    if (params.has('accion') || params.has('buscar') || params.has('estado') || params.has('shelf') || params.has('q')) setParams({}, { replace: true })
+    if (params.has('accion') || params.has('buscar') || params.has('estado') || params.has('shelf') || params.has('q') || params.has('ficha')) setParams({}, { replace: true })
   }, [params, setParams])
   useEffect(() => { if (!params.get('accion')) searchRef.current?.focus() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
