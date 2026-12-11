@@ -14,7 +14,10 @@ import { usePrint } from '@/ui/Print'
 import { useToast } from '@/ui/Toast'
 import { getClient, getClientBalance, type ClientRow } from '../clients/api'
 import { useRefreshClients } from '../clients/hooks'
-import { searchProducts, type ProductRow, type StockFilters } from '../stock/api'
+import { getProduct, searchProducts, type ProductRow, type StockFilters } from '../stock/api'
+import { createQuote, getQuote } from '../quotes/api'
+import { useRefreshQuotes } from '../quotes/hooks'
+import { QuoteModal } from '../quotes/QuoteModal'
 import { useBusiness, useRefreshStock } from '../stock/hooks'
 import { CreditLimitError, createSale, METHOD_LABEL, type PayMethod, type PayType, type SaleResult } from './api'
 import { ClientPickModal } from './ClientPickModal'
@@ -30,6 +33,7 @@ export function SalePage() {
   const toast = useToast()
   const refreshStock = useRefreshStock()
   const refreshClients = useRefreshClients()
+  const refreshQuotes = useRefreshQuotes()
   const [params, setParams] = useSearchParams()
   const inputRef = useRef<HTMLInputElement>(null)
   const [lines, setLines] = useState<CartLine[]>([])
@@ -48,12 +52,15 @@ export function SalePage() {
   const [done, setDone] = useState<SaleResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [key, setKey] = useState(newKey)
+  // Si la venta se armó desde un presupuesto, se guarda el vínculo para marcarlo como convertido al confirmar.
+  const [fromQuote, setFromQuote] = useState<{ id: string; number: string; total: number } | null>(null)
+  const [savedQuote, setSavedQuote] = useState<string | null>(null)
 
   const focus = () => inputRef.current?.focus()
   useEffect(focus, [])
-  useEffect(() => { if (!picking && !limitAsk && !done) setTimeout(focus, 50) }, [picking, limitAsk, done])
+  useEffect(() => { if (!picking && !limitAsk && !done && !savedQuote) setTimeout(focus, 50) }, [picking, limitAsk, done, savedQuote])
   // Si cambia algo de la venta, es otra operación: clave nueva (así un reintento no devuelve la venta anterior).
-  useEffect(() => setKey(newKey()), [lines, discount, client, payType, method])
+  useEffect(() => setKey(newKey()), [lines, discount, client, payType, method, fromQuote])
 
   // Venir desde la ficha del cliente: /venta?cliente=<id>
   const clientParam = params.get('cliente')
@@ -69,6 +76,39 @@ export function SalePage() {
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientParam])
+
+  // Convertir un presupuesto: /venta?presupuesto=<id>. Se arma el carrito con los precios y el stock de hoy.
+  const quoteParam = params.get('presupuesto')
+  useEffect(() => {
+    if (!quoteParam) return
+    void (async () => {
+      try {
+        const qd = await getQuote(quoteParam)
+        if (qd.status === 'converted') { toast(`Ese presupuesto ya es la venta ${qd.sale?.number ?? ''}`, 'warn'); return }
+        const prods = await Promise.all(qd.items.map((i) => getProduct(i.product_id)))
+        const built: CartLine[] = []
+        const skipped: string[] = []
+        qd.items.forEach((it, k) => {
+          const p = prods[k]!
+          if (!p.active || p.stock <= 0 || p.price <= 0) { skipped.push(`${it.name} (no se puede vender hoy)`); return }
+          const qty = Math.min(it.qty, p.stock)
+          if (qty < it.qty) skipped.push(`${it.name} (solo hay ${p.stock})`)
+          built.push({ productId: p.id, name: p.name, code: p.code, price: toCents(p.price), cost: toCents(p.cost), shelf: p.shelf, qty, stock: p.stock, minStock: p.min_stock })
+        })
+        update(() => built)
+        setDiscount(qd.discount_pct)
+        if (qd.client) {
+          const [c, balance] = await Promise.all([getClient(qd.client.id), getClientBalance(qd.client.id)])
+          setClient({ id: c.id, name: c.name, creditLimit: c.credit_limit, balance })
+          setPayType('cuenta')
+        } else { setClient(null); setPayType('contado') }
+        setFromQuote({ id: qd.id, number: qd.number, total: qd.total })
+        if (skipped.length) toast(`Revisá: ${skipped.join(', ')}`, 'warn')
+      } catch (e) { toast(friendlyError(e), 'bad') }
+      setParams({}, { replace: true })
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quoteParam])
 
   const dq = useDebounced(q.trim(), 150)
   const { data: sugg } = useQuery({ queryKey: ['sale-sugg', dq], queryFn: () => searchProducts(filters(dq), 0, 8), enabled: dq.length >= 2 })
@@ -122,17 +162,33 @@ export function SalePage() {
     try {
       const r = await createSale({
         key, clientId: client?.id ?? null, payType: client ? payType : 'contado', method: payType === 'contado' || !client ? method : null,
-        discountPct: discount, items: lines.map((l) => ({ product_id: l.productId, qty: l.qty })), allowOverLimit,
+        discountPct: discount, items: lines.map((l) => ({ product_id: l.productId, qty: l.qty })), allowOverLimit, quoteId: fromQuote?.id,
       })
       setLimitAsk(null)
       setDone(r)
-      update(() => []); setDiscount(0); setClient(null); setPayType('contado')
+      update(() => []); setDiscount(0); setClient(null); setPayType('contado'); setFromQuote(null)
       beep()
       refreshStock()
       refreshClients()
+      refreshQuotes()
     } catch (e) {
       if (e instanceof CreditLimitError) setLimitAsk(e)
       else toast(friendlyError(e), 'bad')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveQuote() {
+    if (!lines.length || problems.length) return
+    setBusy(true)
+    try {
+      const r = await createQuote(key, client?.id ?? null, discount, lines.map((l) => ({ product_id: l.productId, qty: l.qty })))
+      setSavedQuote(r.id)
+      update(() => []); setDiscount(0); setClient(null); setPayType('contado')
+      refreshQuotes()
+    } catch (e) {
+      toast(friendlyError(e), 'bad')
     } finally {
       setBusy(false)
     }
@@ -144,6 +200,14 @@ export function SalePage() {
   return (
     <div className="page in">
       <p className="lead">Escaneá el repuesto, elegí el taller y listo: el stock, la cuenta corriente y el remito se actualizan solos.</p>
+      {fromQuote && (
+        <div className="callout info" style={{ marginBottom: 14 }}>
+          <Icon name="swap" />
+          <div><b>Armado desde el presupuesto {fromQuote.number}.</b> Revisá las cantidades y confirmá.
+            {toCents(fromQuote.total) !== totals.total && lines.length > 0 && <> Se presupuestó en {formatMoney(toCents(fromQuote.total))} y hoy, con los precios actuales, da {formatMoney(totals.total)}.</>}
+          </div>
+        </div>
+      )}
       <div className="venta">
         <div className="card">
           <div className="scanwrap">
@@ -258,7 +322,8 @@ export function SalePage() {
             <Icon name="check" />{busy ? 'Registrando…' : 'Confirmar venta'}
           </button>
           <div className="row" style={{ marginTop: 8 }}>
-            <button type="button" className="btn ghost" disabled={!lines.length} onClick={() => { update(() => []); setDiscount(0) }}>Vaciar</button>
+            {!fromQuote && <button type="button" className="btn block sp" disabled={!lines.length || problems.length > 0 || busy} onClick={() => void saveQuote()}><Icon name="documentos" />Guardar presupuesto</button>}
+            <button type="button" className="btn ghost" disabled={!lines.length && !fromQuote} onClick={() => { update(() => []); setDiscount(0); setFromQuote(null) }}>Vaciar</button>
           </div>
           {problems.map((p) => <p key={p} className="hint" style={{ color: 'var(--bad)' }}>{p}. Ajustá la cantidad para confirmar.</p>)}
           {low.length > 0 && problems.length === 0 && <p className="hint">{low.length === 1 ? `“${low[0]!.name}” va a quedar` : `${low.length} productos van a quedar`} bajo el mínimo: conviene pedir.</p>}
@@ -278,6 +343,7 @@ export function SalePage() {
       )}
 
       {done && <DoneModal sale={done} onClose={() => setDone(null)} />}
+      {savedQuote && <QuoteModal id={savedQuote} justSaved onClose={() => setSavedQuote(null)} />}
     </div>
   )
 }

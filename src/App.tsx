@@ -7,6 +7,7 @@ import { HomePage } from '@/features/home/HomePage'
 import { ClientsPage } from '@/features/clients/ClientsPage'
 import { DepositoPage } from '@/features/deposito/DepositoPage'
 import { PlaceholderPage } from '@/features/home/PlaceholderPage'
+import { QuotesPage } from './features/quotes/QuotesPage'
 import { SalePage } from '@/features/sales/SalePage'
 import { LinkBarcodesPage } from '@/features/stock/LinkBarcodesPage'
 import { ReorderPage } from '@/features/stock/ReorderPage'
@@ -34,6 +35,7 @@ function Gate() {
         <Route path="venta" element={<SalePage />} />
         <Route path="deposito" element={<DepositoPage />} />
         <Route path="clientes" element={<ClientsPage />} />
+        <Route path="presupuestos" element={<QuotesPage />} />
         <Route path="documentos" element={<PlaceholderPage icon="documentos" title="Documentos" stage="Etapa 3" text="Remitos, presupuestos y recibos para imprimir o mandar por WhatsApp." />} />
         <Route path="metricas" element={<PlaceholderPage icon="metricas" title="Métricas" stage="Etapa 3" text="Cuánto vendés, cuánto ganás y qué se mueve." />} />
         <Route path="ajustes" element={<PlaceholderPage icon="ajustes" title="Ajustes" stage="Etapa 3" text="Datos del negocio, reglas de alertas y copias de seguridad." />} />

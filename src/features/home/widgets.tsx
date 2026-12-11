@@ -8,6 +8,7 @@ import { useReorderPlan, useSummary } from '../stock/hooks'
 import type { ClientRow } from '../clients/api'
 import { ClientPickModal } from '../sales/ClientPickModal'
 import { PaymentModal } from '../sales/PaymentModal'
+import { useQuotesSummary } from '../quotes/hooks'
 import { useDashboardMoney, useSalesSeries } from './hooks'
 
 const n = (v: number) => v.toLocaleString('es-AR')
@@ -82,6 +83,13 @@ function ParaReponer() {
   return <Tile label="Para reponer" value={isLoading ? dash : n(total)} alert={total > 0} onClick={() => navigate('/stock?estado=alert')}
     note={`${s?.out_count ?? 0} sin stock · ${s?.low_count ?? 0} con stock bajo`} />
 }
+function Presupuestos() {
+  const navigate = useNavigate()
+  const { data: s, isLoading } = useQuotesSummary()
+  const stale = s?.stale.length ?? 0
+  return <Tile label="Presupuestos abiertos" value={isLoading ? dash : n(s?.open_count ?? 0)} onClick={() => navigate('/presupuestos')}
+    note={<>{(s?.open_total ?? 0) > 0 ? `por ${money(s!.open_total)}` : 'Ninguno esperando respuesta'}{stale > 0 && <> · <span className="delta down">{stale} sin respuesta</span></>}</>} />
+}
 function Productos() {
   const { data: s, isLoading } = useSummary()
   return <Tile label="Productos cargados" value={isLoading ? dash : n(s?.total ?? 0)} note="en el catálogo" />
@@ -132,7 +140,7 @@ function VentasDia() {
 }
 
 // ------------------------------------------------------------------ listas
-function Row({ ic, tone, title, sub, right, onClick }: { ic: 'stock' | 'clientes' | 'venta' | 'cash'; tone?: 'bad' | 'warn'; title: string; sub: string; right?: ReactNode; onClick?: () => void }) {
+function Row({ ic, tone, title, sub, right, onClick }: { ic: 'stock' | 'clientes' | 'venta' | 'cash' | 'documentos'; tone?: 'bad' | 'warn'; title: string; sub: string; right?: ReactNode; onClick?: () => void }) {
   const style = tone === 'bad' ? { background: 'var(--bad-soft)', color: 'var(--bad)' } : tone === 'warn' ? { background: 'var(--warn-soft)', color: 'var(--warn)' } : undefined
   return (
     <div className={`li ${onClick ? 'click' : ''}`} {...(onClick ? { role: 'button', tabIndex: 0, onClick, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') onClick() } } : {})}>
@@ -147,12 +155,15 @@ function Pendientes() {
   const navigate = useNavigate()
   const { data: plan = [] } = useReorderPlan()
   const { data: m } = useDashboardMoney()
+  const { data: qs } = useQuotesSummary()
   const items: ReactNode[] = []
   plan.slice(0, 3).forEach((p) => items.push(
     <Row key={`p${p.product_id}`} ic="stock" tone={p.stock <= 0 ? 'bad' : 'warn'} title={p.name}
       sub={p.stock > 0 ? `Quedan ${p.stock}, el mínimo es ${p.min_stock}` : 'Sin stock'} onClick={() => navigate(`/stock?ficha=${p.product_id}`)} />))
   ;(m?.debtors ?? []).filter((d) => (d.oldest_days ?? 0) > 30).slice(0, 2).forEach((d) => items.push(
     <Row key={`d${d.id}`} ic="clientes" tone="bad" title={d.name} sub={`Deuda de ${d.oldest_days} días · ${money(d.balance)}`} onClick={() => navigate(`/clientes?id=${d.id}`)} />))
+  ;(qs?.stale ?? []).slice(0, 2).forEach((x) => items.push(
+    <Row key={`q${x.id}`} ic="documentos" title={`Presupuesto de ${x.client_name}`} sub={`${x.number} · ${money(x.total)} · hace ${x.age_days} d.`} onClick={() => navigate('/presupuestos')} />))
   return (
     <Card title="Pendientes" aside={items.length ? <small>Tocá para resolver</small> : undefined}>
       {items.length ? <div className="list">{items}</div> : <Empty title="Todo en orden" text="No hay nada pendiente." />}
@@ -259,6 +270,7 @@ export const WIDGET_VIEWS: Record<WidgetId, () => ReactNode> = {
   ganancia_hoy: () => <GananciaHoy />,
   por_cobrar: () => <PorCobrar />,
   para_reponer: () => <ParaReponer />,
+  presupuestos: () => <Presupuestos />,
   productos: () => <Productos />,
   sin_contar: () => <SinContar />,
   unidades: () => <Unidades />,

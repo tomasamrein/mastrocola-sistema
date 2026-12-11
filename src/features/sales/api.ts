@@ -28,12 +28,14 @@ export interface CreateSaleInput {
   discountPct: number
   items: { product_id: string; qty: number }[]
   allowOverLimit?: boolean
+  /** presupuesto del que sale la venta (queda marcado como convertido) */
+  quoteId?: string
 }
 
 export async function createSale(i: CreateSaleInput): Promise<SaleResult> {
   const { data, error } = await supabase.rpc('create_sale', {
     p_key: i.key, p_client: i.clientId, p_payment_type: i.payType, p_method: i.method, p_discount: i.discountPct,
-    p_items: i.items, p_allow_over_limit: i.allowOverLimit ?? false,
+    p_items: i.items, p_allow_over_limit: i.allowOverLimit ?? false, p_quote_id: i.quoteId ?? null,
   })
   if (error) {
     if (error.hint === 'credit_limit_exceeded') {

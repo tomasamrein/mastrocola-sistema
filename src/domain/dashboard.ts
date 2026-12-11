@@ -4,7 +4,7 @@ export const GRID_COLS = 12
 
 export type WidgetId =
   | 'acciones' | 'vendido_hoy' | 'ganancia_hoy' | 'por_cobrar' | 'para_reponer' | 'productos' | 'sin_contar' | 'unidades'
-  | 'ventas_dia' | 'pendientes' | 'mas_pedido' | 'quien_debe' | 'actividad' | 'reponer_lista' | 'primeros_pasos'
+  | 'presupuestos' | 'ventas_dia' | 'pendientes' | 'mas_pedido' | 'quien_debe' | 'actividad' | 'reponer_lista' | 'primeros_pasos'
 
 export interface WidgetDef {
   id: WidgetId
@@ -23,6 +23,7 @@ export const WIDGETS: readonly WidgetDef[] = [
   { id: 'ganancia_hoy', title: 'Ganancia de hoy', desc: 'Venta menos costo, con el margen', w: 3, h: 3, minW: 2, minH: 3 },
   { id: 'por_cobrar', title: 'Por cobrar', desc: 'Lo que te deben los clientes', w: 3, h: 3, minW: 2, minH: 3 },
   { id: 'para_reponer', title: 'Para reponer', desc: 'Productos sin stock o con stock bajo', w: 3, h: 3, minW: 2, minH: 3 },
+  { id: 'presupuestos', title: 'Presupuestos abiertos', desc: 'Cuántos hay esperando respuesta y por cuánto', w: 3, h: 3, minW: 2, minH: 3 },
   { id: 'productos', title: 'Productos cargados', desc: 'Cuántos hay en el catálogo', w: 3, h: 3, minW: 2, minH: 3 },
   { id: 'sin_contar', title: 'Sin contar', desc: 'Productos que todavía no tienen cantidad real', w: 3, h: 3, minW: 2, minH: 3 },
   { id: 'unidades', title: 'Unidades en el depósito', desc: 'Total de unidades y su valor a costo', w: 3, h: 3, minW: 2, minH: 3 },

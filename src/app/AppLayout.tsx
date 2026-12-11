@@ -18,6 +18,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   ] },
   { title: 'Gestión', items: [
     { key: 'clientes', to: '/clientes', label: 'Clientes' },
+    { key: 'documentos', to: '/presupuestos', label: 'Presupuestos' },
     { key: 'documentos', to: '/documentos', label: 'Documentos' },
     { key: 'metricas', to: '/metricas', label: 'Métricas' },
   ] },

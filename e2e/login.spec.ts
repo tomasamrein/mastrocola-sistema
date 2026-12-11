@@ -5,7 +5,7 @@ test.skip(!EMAIL, 'Falta E2E_EMAIL / E2E_PASSWORD en .env.local')
 
 test('entra con el usuario de prueba y ve el Inicio', async ({ page }) => {
   await login(page)
-  await expect(page.locator('.lead')).toContainText('esto es lo que hay en el depósito')
+  await expect(page.locator('.lead')).toContainText('esto es lo que está pasando en el negocio')
 })
 
 test('con una contraseña incorrecta no entra y avisa', async ({ page }) => {
