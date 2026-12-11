@@ -58,7 +58,7 @@ test('personalizar el inicio: mover, quitar y agregar módulos queda guardado y 
   // agregarlo de nuevo
   await page.getByRole('button', { name: 'Personalizar inicio' }).click()
   await page.getByRole('button', { name: 'Agregar módulo' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: /^Actividad reciente/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Agregar Actividad reciente' }).click()
   await expect(page.getByRole('heading', { name: 'Actividad reciente' })).toBeVisible()
   await page.getByRole('button', { name: 'Listo' }).click()
   await expect.poll(async () => (await saved())?.some((i) => i.i === 'actividad'), { timeout: 8000 }).toBe(true)

@@ -7,9 +7,9 @@ import {
 } from '@/domain/dashboard'
 import { formatLongDate, greeting } from '@/lib/dates'
 import { Icon } from '@/ui/icons'
-import { Modal } from '@/ui/Modal'
 import { useBusiness } from '../stock/hooks'
 import { useDashboardLayout } from './hooks'
+import { WidgetGallery } from './WidgetGallery'
 import { WIDGET_VIEWS } from './widgets'
 
 const ROW_H = 40
@@ -78,21 +78,7 @@ export function HomePage() {
         )}
       </div>
 
-      {adding && layout && (
-        <Modal open onClose={() => setAdding(false)} size="sm" title="Agregar módulo" sub="Elegí qué querés ver en tu inicio. Aparece abajo de todo y lo podés mover.">
-          <div className="list">
-            {availableWidgets(layout).map((w) => (
-              <div key={w.id} className="li click" role="button" tabIndex={0}
-                onClick={() => { apply(addWidget(layout, w.id)); setAdding(false) }}
-                onKeyDown={(e) => { if (e.key === 'Enter') { apply(addWidget(layout, w.id)); setAdding(false) } }}>
-                <div className="t"><b>{w.title}</b><span>{w.desc}</span></div>
-                <Icon name="plus" />
-              </div>
-            ))}
-            {availableWidgets(layout).length === 0 && <div className="empty">Ya tenés todos los módulos en tu inicio.</div>}
-          </div>
-        </Modal>
-      )}
+      {adding && layout && <WidgetGallery available={availableWidgets(layout)} onAdd={(id) => { apply(addWidget(layout, id)); setAdding(false) }} onClose={() => setAdding(false)} />}
     </div>
   )
 }
