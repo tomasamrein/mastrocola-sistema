@@ -407,3 +407,23 @@ select.input{appearance:none;-webkit-appearance:none;background-image:url("data:
   .print-grid{gap:0}
   .print-grid .label{border-radius:0;border:1px dashed #888}
 }
+
+/* ---------- inicio personalizable ---------- */
+.dash .wg{position:relative}
+.dash .wg-body,.dash .wg>.tile,.dash .wg>.card{height:100%}
+.dash .wg-body>.tile{height:100%}
+.dash .wg-body>.qa{height:100%;align-content:center}
+.wcard{display:flex;flex-direction:column;min-height:0;height:100%}
+.wcard>h2{flex:none}
+.wcard>.wbody{flex:1;min-height:0;overflow:auto}
+.dash-stack{display:flex;flex-direction:column;gap:16px}
+.dash-stack .wg>*{height:100%}
+.dash.editing .wg{cursor:grab;border-radius:16px;outline:2px dashed var(--accent-line);outline-offset:2px;background:color-mix(in srgb,var(--accent) 4%,transparent)}
+.dash.editing .wg:active{cursor:grabbing}
+.dash.editing .wg-body{pointer-events:none;user-select:none}
+.dash .wg-x{position:absolute;top:-9px;right:-9px;z-index:5;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--bad);font:600 17px/1 var(--font);box-shadow:var(--shadow-s);cursor:pointer;display:grid;place-items:center}
+.dash .wg-x:hover{background:var(--bad);color:#fff}
+.dash .react-grid-item.react-grid-placeholder{background:var(--accent);opacity:.14;border-radius:16px}
+.dash .react-grid-item>.react-resizable-handle{display:none}
+.dash.editing .react-grid-item>.react-resizable-handle{display:block;z-index:6}
+.dash.editing .react-grid-item>.react-resizable-handle::after{border-color:var(--accent);width:9px;height:9px;right:5px;bottom:5px}

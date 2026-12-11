@@ -1,65 +1,97 @@
-import { useNavigate } from 'react-router'
-import { formatMoney, toCents } from '@/lib/money'
-import { Icon } from '@/ui/icons'
+import { useState, type RefObject } from 'react'
+import ReactGridLayout, { useContainerWidth, verticalCompactor } from 'react-grid-layout'
+import 'react-grid-layout/css/styles.css'
+import 'react-resizable/css/styles.css'
+import {
+  GRID_COLS, addWidget, applyGridLayout, availableWidgets, readingOrder, removeWidget, sameLayout, widgetDef, type DashboardLayout,
+} from '@/domain/dashboard'
 import { formatLongDate, greeting } from '@/lib/dates'
-import { useBusiness, useReorderPlan, useSummary } from '../stock/hooks'
+import { Icon } from '@/ui/icons'
+import { Modal } from '@/ui/Modal'
+import { useBusiness } from '../stock/hooks'
+import { useDashboardLayout } from './hooks'
+import { WIDGET_VIEWS } from './widgets'
 
-const n = (v: number) => v.toLocaleString('es-AR')
+const ROW_H = 40
+const GAP = 16
+/** Por debajo de este ancho no se arrastra: los módulos se apilan en una columna. */
+const NARROW = 760
 
 export function HomePage() {
-  const navigate = useNavigate()
-  const { data: s, isLoading, error } = useSummary()
   const { data: biz } = useBusiness()
-  const { data: plan = [] } = useReorderPlan()
+  const { layout, loading, saveError, change, flush, reset } = useDashboardLayout()
+  const [editing, setEditing] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const { width, containerRef, mounted } = useContainerWidth()
   const firstName = biz?.owner_name?.split(' ')[0]
   const today = formatLongDate()
-  const reponer = (s?.out_count ?? 0) + (s?.low_count ?? 0)
+  const narrow = width > 0 && width < NARROW
+
+  const onGrid = (grid: readonly { i: string; x: number; y: number; w: number; h: number }[]) => {
+    if (!editing || !layout) return
+    const next = applyGridLayout(layout, grid)
+    if (!sameLayout(next, layout)) change(next)
+  }
+  const done = () => { setEditing(false); void flush() }
+  const apply = (next: DashboardLayout) => change(next)
 
   return (
     <div className="page in">
-      <p className="lead">{greeting()}{firstName ? `, ${firstName}` : ''}. {today.charAt(0).toUpperCase() + today.slice(1)}: esto es lo que hay en el depósito.</p>
-
-      <div className="qa">
-        <button className="btn primary lg" onClick={() => navigate('/stock?accion=importar')}><Icon name="upload" />Cargar productos desde Excel</button>
-        <button className="btn lg" onClick={() => navigate('/stock/conteo')}><Icon name="scan" />Contar stock</button>
-        <button className="btn lg" onClick={() => navigate('/stock/ingreso')}><Icon name="truck" />Ingreso de mercadería</button>
-        <button className="btn lg" onClick={() => navigate('/stock?accion=nuevo')}><Icon name="plus" />Nuevo producto</button>
+      <div className="row" style={{ marginBottom: 16, alignItems: 'flex-start' }}>
+        <p className="lead" style={{ margin: 0, flex: 1 }}>{greeting()}{firstName ? `, ${firstName}` : ''}. {today.charAt(0).toUpperCase() + today.slice(1)}: esto es lo que está pasando en el negocio.</p>
+        {!narrow && (editing
+          ? <div className="row">
+              <button className="btn sm" onClick={() => setAdding(true)} disabled={!layout || availableWidgets(layout).length === 0}><Icon name="plus" />Agregar módulo</button>
+              <button className="btn sm" onClick={() => { if (window.confirm('¿Volver al diseño original del inicio?')) void reset() }}>Restablecer</button>
+              <button className="btn sm primary" onClick={done}><Icon name="check" />Listo</button>
+            </div>
+          : <button className="btn sm" onClick={() => setEditing(true)} disabled={!layout}><Icon name="edit" />Personalizar inicio</button>)}
       </div>
 
-      {error && <div className="callout bad" style={{ marginBottom: 16 }}><Icon name="alert" /><div>No pudimos leer los datos. Revisá la conexión.</div></div>}
+      {editing && <div className="callout info" style={{ marginBottom: 14 }}><Icon name="alert" /><div><b>Estás personalizando el inicio.</b> Arrastrá cada módulo para moverlo y tirá de la esquina para cambiarle el tamaño. Se guarda solo.</div></div>}
+      {saveError && <div className="callout bad" style={{ marginBottom: 14 }}><Icon name="alert" /><div>No pudimos guardar el diseño. Se guardó en este navegador y lo volvemos a intentar al próximo cambio.</div></div>}
 
-      <div className="grid g4 two">
-        <div className="tile"><small>Productos cargados</small><b className="num">{isLoading ? '…' : n(s?.total ?? 0)}</b><em>en el catálogo</em></div>
-        <button className="tile link" onClick={() => navigate('/stock?estado=uncounted')}><small>Sin contar</small><b className="num">{isLoading ? '…' : n(s?.uncounted ?? 0)}</b><em>todavía sin cantidad real</em></button>
-        <button className={`tile link ${reponer ? 'alert' : ''}`} onClick={() => navigate('/stock?estado=alert')}><small>Para reponer</small><b className="num">{isLoading ? '…' : n(reponer)}</b><em>{s?.out_count ?? 0} sin stock · {s?.low_count ?? 0} con stock bajo</em></button>
-        <div className="tile"><small>Unidades en el depósito</small><b className="num">{isLoading ? '…' : n(s?.units ?? 0)}</b><em>{(s?.value_cost ?? 0) > 0 ? `valen ${formatMoney(toCents(s?.value_cost ?? 0))} a costo` : 'contadas hasta ahora'}</em></div>
-      </div>
-
-      {plan.length > 0 && (
-        <div className="card mt">
-          <h2>Para reponer <span className="row"><button className="btn sm" onClick={() => navigate('/stock/pedido')}><Icon name="truck" />Armar pedido</button></span></h2>
-          <div className="list">
-            {plan.slice(0, 5).map((r) => (
-              <div className="li click" key={r.product_id} role="button" tabIndex={0}
-                onClick={() => navigate(`/stock?ficha=${r.product_id}`)} onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/stock?ficha=${r.product_id}`) }}>
-                <div className="t"><b>{r.name}</b><span>{r.supplier ?? 'Sin proveedor'} · hay {r.stock}, mínimo {r.min_stock}</span></div>
-                <span className={`badge ${r.stock <= 0 ? 'b-out' : 'b-low'}`}>{r.stock <= 0 ? 'Sin stock' : 'Stock bajo'}</span>
+      <div ref={containerRef as RefObject<HTMLDivElement>} className={editing ? 'dash editing' : 'dash'}>
+        {loading || !mounted ? <div className="empty">Cargando tu inicio…</div> : !layout ? null : layout.items.length === 0 ? (
+          <div className="empty"><b>El inicio está vacío</b>Tocá “Personalizar inicio” y después “Agregar módulo”.</div>
+        ) : narrow ? (
+          <div className="dash-stack">
+            {readingOrder(layout.items).map((it) => <div key={it.i} className="wg" style={{ minHeight: it.h * ROW_H + (it.h - 1) * GAP }}>{WIDGET_VIEWS[it.i]()}</div>)}
+          </div>
+        ) : (
+          <ReactGridLayout
+            width={width}
+            layout={layout.items.map((it) => ({ ...it, minW: widgetDef(it.i)?.minW, minH: widgetDef(it.i)?.minH }))}
+            gridConfig={{ cols: GRID_COLS, rowHeight: ROW_H, margin: [GAP, GAP], containerPadding: [0, 0] }}
+            dragConfig={{ enabled: editing, cancel: '.wg-x' }}
+            resizeConfig={{ enabled: editing }}
+            compactor={verticalCompactor}
+            onLayoutChange={onGrid}
+          >
+            {layout.items.map((it) => (
+              <div key={it.i} className="wg">
+                {editing && <button className="wg-x" aria-label={`Quitar ${widgetDef(it.i)?.title}`} title="Quitar de mi inicio" onClick={() => apply(removeWidget(layout, it.i))}>×</button>}
+                <div className="wg-body">{WIDGET_VIEWS[it.i]()}</div>
               </div>
             ))}
-          </div>
-          {plan.length > 5 && <p className="muted" style={{ marginTop: 8, fontSize: 12.5 }}>y {plan.length - 5} más en el pedido sugerido.</p>}
-        </div>
-      )}
+          </ReactGridLayout>
+        )}
+      </div>
 
-      {(s?.uncounted ?? 0) > 0 && (
-        <div className="card mt">
-          <h2>Primeros pasos <small>Para tener el stock real en el sistema</small></h2>
-          <ol className="steps">
-            <li><div><b>Cargá los productos.</b><br /><span className="muted">Importá la planilla de Excel con los nombres y precios. Cada producto recibe su código de barras.</span></div></li>
-            <li><div><b>Imprimí las etiquetas</b> y pegalas en cada repuesto o estante.<br /><span className="muted">Desde Stock, elegí los productos y tocá “Etiquetas”.</span></div></li>
-            <li><div><b>Contá el depósito.</b><br /><span className="muted">En “Contar stock” escaneás cada repuesto, anotás la cantidad y guardás. Los productos contados pasan a tener alertas de stock bajo.</span></div></li>
-          </ol>
-        </div>
+      {adding && layout && (
+        <Modal open onClose={() => setAdding(false)} size="sm" title="Agregar módulo" sub="Elegí qué querés ver en tu inicio. Aparece abajo de todo y lo podés mover.">
+          <div className="list">
+            {availableWidgets(layout).map((w) => (
+              <div key={w.id} className="li click" role="button" tabIndex={0}
+                onClick={() => { apply(addWidget(layout, w.id)); setAdding(false) }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { apply(addWidget(layout, w.id)); setAdding(false) } }}>
+                <div className="t"><b>{w.title}</b><span>{w.desc}</span></div>
+                <Icon name="plus" />
+              </div>
+            ))}
+            {availableWidgets(layout).length === 0 && <div className="empty">Ya tenés todos los módulos en tu inicio.</div>}
+          </div>
+        </Modal>
       )}
     </div>
   )
