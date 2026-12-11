@@ -8,7 +8,7 @@ const money = (pesos: number) => formatMoney(toCents(pesos))
 const long = (iso: string) => new Date(iso).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Argentina/Buenos_Aires' })
 
 export function PaperHead({ biz, kind, number, at }: { biz: Business | undefined; kind: string; number: string; at: string }) {
-  const name = biz?.name ?? 'Mastrocola Repuestos'
+  const name = biz?.name ?? 'MAS Repuestos'
   const lines = [[biz?.address, biz?.phone].filter(Boolean).join(' · '), [biz?.cuit ? `CUIT ${biz.cuit}` : '', biz?.tax_condition].filter(Boolean).join(' · ')].filter(Boolean)
   return (
     <div className="hd">

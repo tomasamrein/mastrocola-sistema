@@ -31,7 +31,7 @@ function titleFor(path: string): string {
   if (path.startsWith('/stock/ingreso')) return 'Ingreso de mercadería'
   if (path.startsWith('/stock/pedido')) return 'Pedido sugerido'
   const hit = ALL.find((i) => (i.to === '/' ? path === '/' : path.startsWith(i.to)))
-  return hit?.label ?? 'Sistema Mastrocola'
+  return hit?.label ?? 'MAS Repuestos'
 }
 
 export function AppLayout() {
@@ -47,7 +47,7 @@ export function AppLayout() {
   const title = titleFor(pathname)
 
   useEffect(() => {
-    document.title = `${title} · Sistema Mastrocola`
+    document.title = `${title} · MAS Repuestos`
   }, [title])
 
   // Atajos: F2 nueva venta, "/" y Ctrl/⌘ K buscar.
@@ -65,7 +65,7 @@ export function AppLayout() {
   return (
     <div className="app">
       <aside className="side">
-        <div className="brand"><img className="mark" src="/logo.svg" alt="" /><div><b>Mastrocola</b><span>Repuestos</span></div></div>
+        <div className="brand"><img className="mark" src="/logo.svg" alt="" /><div><b>MAS</b><span>Repuestos</span></div></div>
         <nav className="nav" aria-label="Secciones">
           {GROUPS.map((g) => (
             <div key={g.title}>

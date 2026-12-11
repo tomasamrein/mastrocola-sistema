@@ -1,4 +1,4 @@
-# Sistema Mastrocola · Plan de trabajo (paso 1)
+# MAS Repuestos · Plan de trabajo (paso 1)
 
 Estado: **aprobado con cambios (ver abajo)**. Fuente: `docs/prototype/index.html` (leído completo) + tu brief.
 

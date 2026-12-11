@@ -1,6 +1,6 @@
-# Sistema Mastrocola · Axtar Studio
+# MAS Repuestos · Axtar Studio
 
-Sistema de gestión a medida para Mastrocola Repuestos (distribuidora de autopartes, Santa Fe, Argentina).
+Sistema de gestión a medida para MAS Repuestos (distribuidora de autopartes, Santa Fe, Argentina).
 Stock con código de barras y estanterías, clientes con cuenta corriente, ventas con lector, remitos/presupuestos/recibos/resúmenes y métricas.
 
 ## Fuente de verdad

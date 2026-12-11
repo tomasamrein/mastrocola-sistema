@@ -1,4 +1,4 @@
-# Sistema Mastrocola · Avance de esta etapa
+# MAS Repuestos · Avance de esta etapa
 
 Ya se puede vender, cobrar y llevar la cuenta de cada cliente dentro del sistema, además de todo lo de stock que estaba listo. Esto es lo que se sumó.
 

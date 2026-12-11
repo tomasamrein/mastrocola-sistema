@@ -21,7 +21,7 @@ export function LoginPage() {
     <div className="login">
       <form className="card" onSubmit={submit}>
         <img className="mark" src="/logo.svg" alt="" />
-        <h1>Sistema Mastrocola</h1>
+        <h1>MAS Repuestos</h1>
         <p className="muted">Entrá con tu email y contraseña.</p>
         {!supabaseConfigured && (
           <div className="callout warn" style={{ marginTop: 14 }}>
