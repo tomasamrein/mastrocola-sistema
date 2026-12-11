@@ -31,7 +31,7 @@ export interface DashboardMoney {
   receivable: { total: number; accounts: number; overdue_accounts: number }
   debtors: { id: string; name: string; balance: number; oldest_days: number | null }[]
   top_products: { id: string; name: string; units: number }[]
-  activity: { at: string; kind: 'sale' | 'payment'; id: string; title: string; sub: string; amount: number }[]
+  activity: { at: string; kind: 'sale' | 'payment' | 'return'; id: string; title: string; sub: string; amount: number }[]
 }
 export async function getDashboardMoney(): Promise<DashboardMoney> {
   return unwrap(await supabase.rpc('dashboard_money')) as DashboardMoney

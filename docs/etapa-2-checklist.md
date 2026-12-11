@@ -7,3 +7,19 @@
 - [ ] **Pagar de más**: avisa y queda saldo a favor.
 - [ ] Cambiar el precio de un producto no cambia los remitos viejos.
 - [ ] Los remitos y pagos de prueba de desarrollo se vacían antes de la carga real (son inmutables: se limpian desde la base).
+
+## Inicio personalizable
+- [ ] "Personalizar inicio": arrastrar y agrandar módulos, recargar y comprobar que queda igual (también desde otra PC con el mismo usuario).
+- [ ] "Agregar módulo" muestra la galería con vista previa; "Restablecer" vuelve al diseño de fábrica.
+- [ ] En el celular los módulos se apilan en una columna.
+
+## Presupuestos
+- [ ] Guardar un presupuesto desde el carrito (con y sin cliente) y verlo en `/presupuestos`; imprimirlo ("Válido hasta" a 7 días).
+- [ ] Convertir en venta: el carrito se arma con los precios de hoy y avisa si el total cambió; confirmar y ver que el presupuesto queda "Convertido" y no se puede convertir de nuevo.
+- [ ] Un presupuesto con 3 días o más sin respuesta aparece en Pendientes del Inicio.
+
+## Devoluciones y anulación de pagos
+- [ ] Devolver parte de un remito a cuenta: el stock vuelve, el saldo baja, se puede imprimir el documento y no deja devolver más de lo vendido.
+- [ ] Devolver un remito de contado: pide cómo se reintegra (efectivo o transferencia) y no toca ninguna cuenta.
+- [ ] Anular un pago con motivo: la deuda vuelve con su antigüedad y el pago queda tachado en la cuenta corriente.
+- [ ] Vendido hoy y Ganancia de hoy descuentan lo devuelto.

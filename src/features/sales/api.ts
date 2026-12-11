@@ -66,7 +66,8 @@ export interface SaleDoc {
   total: number
   balance_after: number | null
   client: { id: string; name: string; city: string | null; phone: string | null; cuit: string | null } | null
-  items: { name: string; brand: string | null; code: string | null; qty: number; unit_price: number }[]
+  items: { sale_item_id: number; name: string; brand: string | null; code: string | null; qty: number; unit_price: number; returned: number }[]
+  returns: { id: string; number: string; at: string; total: number }[]
 }
 
 export async function getSale(id: string): Promise<SaleDoc> {
@@ -87,4 +88,27 @@ export async function listClientProducts(id: string, limit = 10): Promise<Client
   const { data, error } = await supabase.rpc('client_products', { p_id: id, p_limit: limit })
   if (error) throw new Error(error.message)
   return data as ClientProduct[]
+}
+
+export interface PaymentDoc {
+  id: string
+  number: string
+  at: string
+  amount: number
+  method: PayMethod
+  note: string | null
+  client: { id: string; name: string }
+  voided: { at: string; reason: string } | null
+}
+export async function getPayment(id: string): Promise<PaymentDoc> {
+  const { data, error } = await supabase.rpc('get_payment', { p_id: id })
+  if (error) throw new Error(error.message)
+  return data as PaymentDoc
+}
+
+export interface VoidResult { id: string; number: string; amount: number; balance_after: number }
+export async function voidPayment(key: string, paymentId: string, reason: string): Promise<VoidResult> {
+  const { data, error } = await supabase.rpc('void_payment', { p_key: key, p_payment: paymentId, p_reason: reason })
+  if (error) throw new Error(error.message)
+  return data as VoidResult
 }

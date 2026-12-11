@@ -10,6 +10,8 @@ import { ClientFormModal } from './ClientForm'
 import { METHOD_LABEL } from '../sales/api'
 import { useClientProducts, useClientSales } from '../sales/hooks'
 import { PaymentModal } from '../sales/PaymentModal'
+import { PaymentViewModal } from '../sales/PaymentViewModal'
+import { ReturnViewModal } from '../returns/ReturnModal'
 import { SaleModal } from '../sales/SaleModal'
 import { useClient, useClientAging, useClientLedger, useClients } from './hooks'
 
@@ -94,6 +96,8 @@ function ClientDetail({ id, onEdit }: { id: string; onEdit: () => void }) {
   const [tab, setTab] = useState<Tab>('cc')
   const [paying, setPaying] = useState(false)
   const [viewSale, setViewSale] = useState<string | null>(null)
+  const [viewPayment, setViewPayment] = useState<string | null>(null)
+  const [viewReturn, setViewReturn] = useState<string | null>(null)
   const { data: c } = useClient(id)
   const { data: ledger = [] } = useClientLedger(id)
   const { data: aging } = useClientAging(id)
@@ -108,6 +112,9 @@ function ClientDetail({ id, onEdit }: { id: string; onEdit: () => void }) {
   const stateBadge = use.state === 'over' ? <span className="badge b-out">Pasó el límite</span> : use.state === 'near' ? <span className="badge b-low">Cerca del límite</span> : balance > 0 ? <span className="badge b-info">Con deuda</span> : <span className="badge b-ok">Al día</span>
   const lastBuy = sales[0]?.at
   const maxRev = Math.max(...products.map((p) => p.revenue), 1)
+  // Qué se abre al tocar un movimiento del libro (remito, pago o devolución).
+  const open = (kind: string): ((id: string) => void) | null =>
+    kind === 'sale' ? setViewSale : kind === 'payment' || kind === 'payment_void' ? setViewPayment : kind === 'return' ? setViewReturn : null
 
   return (
     <div className="card">
@@ -151,8 +158,8 @@ function ClientDetail({ id, onEdit }: { id: string; onEdit: () => void }) {
             <thead><tr><th>Fecha</th><th>Detalle</th><th className="r">Debe</th><th className="r">Haber</th><th className="r">Saldo</th></tr></thead>
             <tbody>
               {[...lines].reverse().slice(0, 60).map((l) => (
-                <tr key={`${l.kind}-${l.srcId}`} {...(l.kind === 'sale' ? { 'data-a': 'doc', tabIndex: 0, onClick: () => setViewSale(l.srcId), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') setViewSale(l.srcId) } } : {})}>
-                  <td className="num">{dayMonth(l.at)}</td><td>{l.description}</td>
+                <tr key={`${l.kind}-${l.srcId}`} {...(open(l.kind) ? { tabIndex: 0, style: { cursor: 'pointer' }, onClick: () => open(l.kind)!(l.srcId), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') open(l.kind)!(l.srcId) } } : {})}>
+                  <td className="num">{dayMonth(l.at)}</td><td style={l.kind === 'payment_void' ? { color: 'var(--muted)', textDecoration: 'line-through' } : undefined}>{l.description}</td>
                   <td className="r num">{l.debit ? formatMoney(l.debit) : ''}</td><td className="r num money-in">{l.credit ? formatMoney(l.credit) : ''}</td>
                   <td className="r num"><b>{formatMoney(l.balance)}</b></td>
                 </tr>
@@ -190,6 +197,8 @@ function ClientDetail({ id, onEdit }: { id: string; onEdit: () => void }) {
       {c.notes && <p className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>{c.notes}</p>}
       {paying && <PaymentModal clientId={id} clientName={c.name} balance={balance / 100} onClose={() => setPaying(false)} />}
       {viewSale && <SaleModal id={viewSale} onClose={() => setViewSale(null)} />}
+      {viewPayment && <PaymentViewModal id={viewPayment} onClose={() => setViewPayment(null)} />}
+      {viewReturn && <ReturnViewModal id={viewReturn} onClose={() => setViewReturn(null)} />}
     </div>
   )
 }

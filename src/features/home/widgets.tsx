@@ -140,7 +140,7 @@ function VentasDia() {
 }
 
 // ------------------------------------------------------------------ listas
-function Row({ ic, tone, title, sub, right, onClick }: { ic: 'stock' | 'clientes' | 'venta' | 'cash' | 'documentos'; tone?: 'bad' | 'warn'; title: string; sub: string; right?: ReactNode; onClick?: () => void }) {
+function Row({ ic, tone, title, sub, right, onClick }: { ic: 'stock' | 'clientes' | 'venta' | 'cash' | 'documentos' | 'swap'; tone?: 'bad' | 'warn'; title: string; sub: string; right?: ReactNode; onClick?: () => void }) {
   const style = tone === 'bad' ? { background: 'var(--bad-soft)', color: 'var(--bad)' } : tone === 'warn' ? { background: 'var(--warn-soft)', color: 'var(--warn)' } : undefined
   return (
     <div className={`li ${onClick ? 'click' : ''}`} {...(onClick ? { role: 'button', tabIndex: 0, onClick, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') onClick() } } : {})}>
@@ -219,8 +219,8 @@ function Actividad() {
       {isLoading ? <Empty title="Cargando…" /> : rows.length === 0 ? <Empty title="Sin movimientos" text="Las ventas y los pagos aparecen acá." /> : (
         <div className="list">
           {rows.map((a) => (
-            <Row key={`${a.kind}${a.id}`} ic={a.kind === 'sale' ? 'venta' : 'cash'} title={a.title} sub={`${formatShortDateTime(a.at)} · ${a.sub}`}
-              right={<b className={`num ${a.kind === 'payment' ? 'money-in' : ''}`}>{money(a.amount)}</b>}
+            <Row key={`${a.kind}${a.id}`} ic={a.kind === 'sale' ? 'venta' : a.kind === 'return' ? 'swap' : 'cash'} title={a.title} sub={`${formatShortDateTime(a.at)} · ${a.sub}`}
+              right={<b className={`num ${a.kind === 'payment' ? 'money-in' : ''}`}>{a.kind === 'return' ? '-' : ''}{money(a.amount)}</b>}
               onClick={a.kind === 'sale' ? () => navigate('/clientes') : undefined} />
           ))}
         </div>
