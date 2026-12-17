@@ -23,3 +23,10 @@
 - [ ] Devolver un remito de contado: pide cómo se reintegra (efectivo o transferencia) y no toca ninguna cuenta.
 - [ ] Anular un pago con motivo: la deuda vuelve con su antigüedad y el pago queda tachado en la cuenta corriente.
 - [ ] Vendido hoy y Ganancia de hoy descuentan lo devuelto.
+
+## Recibo y resumen de cuenta (17/12)
+- [ ] Clientes → abrir un pago desde la cuenta corriente → **Imprimir recibo**: sale con negocio, cliente, monto, medio y saldo luego del pago.
+- [ ] Pago anulado: el recibo impreso dice ANULADO con el motivo.
+- [ ] Cliente con deuda → **Resumen de cuenta**: vista previa "sin número"; **Emitir y numerar** le pone 0001-0000000N; **Imprimir** sale prolijo en una hoja.
+- [ ] Cerrar y reabrir desde la pestaña **Resúmenes**: es el mismo documento, aunque la cuenta haya cambiado después.
+- [ ] Mirar la vista previa varias veces no gasta números (el siguiente emitido es correlativo).
