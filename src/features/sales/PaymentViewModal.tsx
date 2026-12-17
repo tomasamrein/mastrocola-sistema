@@ -5,11 +5,14 @@ import { formatMoney, toCents } from '@/lib/money'
 import { formatShortDateTime } from '@/lib/dates'
 import { Icon } from '@/ui/icons'
 import { Modal } from '@/ui/Modal'
+import { usePrint } from '@/ui/Print'
 import { useToast } from '@/ui/Toast'
 import { useRefreshClients } from '../clients/hooks'
+import { useBusiness } from '../stock/hooks'
 import { useRefreshReturns } from '../returns/hooks'
 import { METHOD_LABEL, voidPayment } from './api'
 import { usePayment } from './hooks'
+import { ReceiptPaper } from './ReceiptPaper'
 
 /** Un pago ya registrado. Se puede anular con un motivo: deja de contar en la cuenta, pero queda en el historial. */
 export function PaymentViewModal({ id, onClose }: { id: string; onClose: () => void }) {
@@ -17,6 +20,8 @@ export function PaymentViewModal({ id, onClose }: { id: string; onClose: () => v
   const refreshClients = useRefreshClients()
   const refreshReturns = useRefreshReturns()
   const { data: p, isLoading } = usePayment(id)
+  const { data: biz } = useBusiness()
+  const print = usePrint()
   const [asking, setAsking] = useState(false)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -42,7 +47,7 @@ export function PaymentViewModal({ id, onClose }: { id: string; onClose: () => v
       open onClose={onClose} size="sm" title={p ? `Pago · recibo ${p.number}` : 'Pago'} sub={p ? formatMoney(toCents(p.amount)) : undefined}
       footer={asking
         ? <><button className="btn" onClick={() => setAsking(false)}>Volver</button><button className="btn primary" disabled={!reason.trim() || busy} onClick={() => void confirm()}>{busy ? 'Anulando…' : 'Anular pago'}</button></>
-        : <><button className="btn" onClick={onClose}>Cerrar</button>{p && !p.voided && <button className="btn" onClick={() => setAsking(true)}>Anular pago…</button>}</>}
+        : <><button className="btn" onClick={onClose}>Cerrar</button>{p && !p.voided && <button className="btn" onClick={() => setAsking(true)}>Anular pago…</button>}{p && <button className="btn primary" onClick={() => print(<ReceiptPaper pay={p} biz={biz} />)}><Icon name="print" />Imprimir recibo</button>}</>}
     >
       {isLoading ? <div className="empty">Cargando…</div> : !p ? <div className="empty">No encontramos el pago.</div> : (
         <>

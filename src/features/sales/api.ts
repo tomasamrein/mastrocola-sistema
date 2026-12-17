@@ -97,7 +97,8 @@ export interface PaymentDoc {
   amount: number
   method: PayMethod
   note: string | null
-  client: { id: string; name: string }
+  balance_after: number | null
+  client: { id: string; name: string; city: string | null; phone: string | null; cuit: string | null }
   voided: { at: string; reason: string } | null
 }
 export async function getPayment(id: string): Promise<PaymentDoc> {
