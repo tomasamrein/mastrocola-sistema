@@ -58,6 +58,7 @@ test('devolver parte de un remito y anular un pago: stock, cuenta corriente y do
   await page.getByRole('button', { name: 'Devolver repuestos' }).click()
   await expect(page.getByLabel(`Unidades a devolver de ${name}`)).toHaveAttribute('max', '1')
   await page.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(page.getByRole('dialog', { name: /Devolver/ })).toBeHidden()   // esperar a que termine de cerrarse antes del Escape
 
   // anular el pago: la deuda vuelve
   await page.keyboard.press('Escape')
