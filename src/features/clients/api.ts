@@ -76,3 +76,32 @@ export async function getClientAging(id: string): Promise<Aging> {
 export async function saveClient(id: string | null, d: Partial<ClientInput> & { active?: boolean }): Promise<Client> {
   return unwrap(await supabase.rpc('upsert_client', { p_id: id, p_data: d })) as Client
 }
+
+export interface StatementDoc {
+  id?: string
+  number?: string
+  at?: string
+  balance: number
+  previous_balance: number
+  buckets: Aging
+  rows: { at: string; kind: string; description: string; debit: number; credit: number; balance: number }[]
+  client: { id: string; name: string; city: string | null; phone: string | null; cuit: string | null }
+}
+
+/** Vista previa: no gasta número. Se numera recién al emitir. */
+export async function previewStatement(clientId: string): Promise<StatementDoc> {
+  return unwrap(await supabase.rpc('preview_statement', { p_client: clientId })) as StatementDoc
+}
+
+export async function createStatement(key: string, clientId: string): Promise<{ id: string; number: string }> {
+  return unwrap(await supabase.rpc('create_statement', { p_key: key, p_client: clientId })) as { id: string; number: string }
+}
+
+export async function getStatement(id: string): Promise<StatementDoc> {
+  return unwrap(await supabase.rpc('get_statement', { p_id: id })) as StatementDoc
+}
+
+export interface StatementRow { id: string; number: string; at: string; balance: number }
+export async function listClientStatements(clientId: string): Promise<StatementRow[]> {
+  return unwrap(await supabase.rpc('client_statements', { p_client: clientId, p_limit: 10 })) as StatementRow[]
+}

@@ -9,11 +9,12 @@ import type { ClientFilter, ClientRow } from './api'
 import { ClientFormModal } from './ClientForm'
 import { METHOD_LABEL } from '../sales/api'
 import { useClientProducts, useClientSales } from '../sales/hooks'
+import { StatementModal } from './StatementModal'
 import { PaymentModal } from '../sales/PaymentModal'
 import { PaymentViewModal } from '../sales/PaymentViewModal'
 import { ReturnViewModal } from '../returns/ReturnModal'
 import { SaleModal } from '../sales/SaleModal'
-import { useClient, useClientAging, useClientLedger, useClients } from './hooks'
+import { useClient, useClientAging, useClientLedger, useClientStatements, useClients } from './hooks'
 
 const FILTERS: { key: ClientFilter; label: string }[] = [
   { key: 'all', label: 'Todos' }, { key: 'debt', label: 'Con deuda' }, { key: 'overdue', label: 'Vencidos' }, { key: 'over', label: 'Excedidos' },
@@ -87,8 +88,8 @@ function ClientItem({ c, active, onClick }: { c: ClientRow; active: boolean; onC
   )
 }
 
-type Tab = 'cc' | 'compras' | 'prods'
-const TABS: [Tab, string][] = [['cc', 'Cuenta corriente'], ['compras', 'Compras'], ['prods', 'Qué compra']]
+type Tab = 'cc' | 'compras' | 'prods' | 'res'
+const TABS: [Tab, string][] = [['cc', 'Cuenta corriente'], ['compras', 'Compras'], ['prods', 'Qué compra'], ['res', 'Resúmenes']]
 const dayMonth = (iso: string) => formatShortDateTime(iso).split(' ')[0]
 
 function ClientDetail({ id, onEdit }: { id: string; onEdit: () => void }) {
@@ -98,11 +99,13 @@ function ClientDetail({ id, onEdit }: { id: string; onEdit: () => void }) {
   const [viewSale, setViewSale] = useState<string | null>(null)
   const [viewPayment, setViewPayment] = useState<string | null>(null)
   const [viewReturn, setViewReturn] = useState<string | null>(null)
+  const [statement, setStatement] = useState<{ saved?: string } | null>(null)
   const { data: c } = useClient(id)
   const { data: ledger = [] } = useClientLedger(id)
   const { data: aging } = useClientAging(id)
   const { data: sales = [] } = useClientSales(id)
   const { data: products = [] } = useClientProducts(id, tab === 'prods')
+  const { data: statements = [] } = useClientStatements(tab === 'res' ? id : null)
   if (!c) return null
 
   const lines = withRunningBalance(ledger.map((l) => ({ at: l.at, kind: l.kind, srcId: l.src_id, description: l.description, debit: toCents(l.debit), credit: toCents(l.credit) })))
@@ -125,6 +128,7 @@ function ClientDetail({ id, onEdit }: { id: string; onEdit: () => void }) {
       <div className="cl-acts">
         <button className="btn primary" onClick={() => setPaying(true)}><Icon name="cash" />Registrar pago</button>
         <button className="btn" onClick={() => navigate(`/venta?cliente=${id}`)}><Icon name="venta" />Nueva venta</button>
+        <button className="btn" onClick={() => setStatement({})}><Icon name="documentos" />Resumen de cuenta</button>
         <button className="btn ghost" onClick={onEdit}><Icon name="edit" />Editar</button>
       </div>
 
@@ -194,10 +198,22 @@ function ClientDetail({ id, onEdit }: { id: string; onEdit: () => void }) {
         </div>
       ))}
 
+      {tab === 'res' && (statements.length === 0 ? <div className="empty"><b>Todavía no emitiste resúmenes</b>Tocá "Resumen de cuenta" para armar el primero.</div> : (
+        <div className="list">
+          {statements.map((r) => (
+            <div key={r.id} className="li click" role="button" tabIndex={0} onClick={() => setStatement({ saved: r.id })} onKeyDown={(e) => { if (e.key === 'Enter') setStatement({ saved: r.id }) }}>
+              <div className="t"><b>Resumen {r.number}</b><span>{formatShortDateTime(r.at)}</span></div>
+              <b className="num">{formatMoney(toCents(r.balance))}</b>
+            </div>
+          ))}
+        </div>
+      ))}
+
       {c.notes && <p className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>{c.notes}</p>}
       {paying && <PaymentModal clientId={id} clientName={c.name} balance={balance / 100} onClose={() => setPaying(false)} />}
       {viewSale && <SaleModal id={viewSale} onClose={() => setViewSale(null)} />}
       {viewPayment && <PaymentViewModal id={viewPayment} onClose={() => setViewPayment(null)} />}
+      {statement && <StatementModal clientId={id} savedId={statement.saved} onClose={() => setStatement(null)} />}
       {viewReturn && <ReturnViewModal id={viewReturn} onClose={() => setViewReturn(null)} />}
     </div>
   )
