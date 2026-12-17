@@ -65,5 +65,11 @@ begin
   exception when others then v_failed := sqlerrm like '%no existe%'; end;
   assert v_failed, 'cliente inexistente';
 
+  -- Con el rol real de la app (no el dueño): tiene que poder emitir y leer
+  set local role authenticated;
+  st := create_statement(gen_random_uuid(), v_cli);
+  assert (st->>'number') ~ '^\d{4}-\d{8}$', 'emite como authenticated';
+  assert (get_statement((st->>'id')::uuid)->>'balance')::numeric = 1500, 'lee como authenticated';
+
   raise exception 'TESTS_OK resumen';
 end $$;
