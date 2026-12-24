@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { costRise, marginWith, purchaseTotal } from '@/domain/receive'
 import { normalizeScan } from '@/domain/scan'
 import { friendlyError } from '@/lib/errors'
+import { formatMoney, fromCents, parseMoney, toCents } from '@/lib/money'
 import { newKey } from '@/lib/idempotency'
 import { beep } from '@/lib/sound'
 import { Icon } from '@/ui/icons'
@@ -13,7 +15,12 @@ import { CatalogChoiceModal } from './CatalogChoiceModal'
 import { PickProductModal } from './PickProductModal'
 
 type Mode = 'count' | 'receive'
-interface Line { id: string; code: string | null; name: string; shelf: string | null; before: number; counted: boolean; qty: number; supplier: string | null }
+interface Line {
+  id: string; code: string | null; name: string; shelf: string | null; before: number; counted: boolean; qty: number; supplier: string | null
+  /** Ingreso: costo de esta compra tal como se escribe (vacío = no se informa) y los valores actuales para comparar. */
+  costText: string; prevCost: number; price: number
+}
+const moneyText = (cents: number) => (cents > 0 ? formatMoney(cents, { decimals: cents % 100 ? 2 : 0 }).replace(/^\$\s/, '') : '')
 
 const COPY = {
   count: {
@@ -25,7 +32,7 @@ const COPY = {
     note: 'Lo que no escanees queda como estaba.',
   },
   receive: {
-    lead: 'Escaneá cada repuesto que entra: cada lectura suma 1 unidad. Podés seguir escaneando de corrido. Al terminar, confirmá el ingreso y el stock se actualiza de una vez.',
+    lead: 'Escaneá cada repuesto que entra: cada lectura suma 1 unidad. Revisá el costo de la factura (queda como el costo del producto). Al terminar, confirmá el ingreso y el stock se actualiza de una vez.',
     placeholder: 'Escaneá el repuesto que entra y tocá Enter',
     save: 'Confirmar ingreso',
     empty: 'Escaneá el primer repuesto que llegó.',
@@ -65,7 +72,8 @@ export function ScanPage({ mode }: { mode: Mode }) {
     setLines((ls) =>
       ls.some((l) => l.id === p.id)
         ? ls.map((l) => (l.id === p.id ? { ...l, qty: l.qty + 1 } : l))
-        : [{ id: p.id, code: p.code, name: p.name, shelf: p.shelf, before: p.stock, counted: p.counted, qty: 1, supplier: p.supplier }, ...ls])
+        : [{ id: p.id, code: p.code, name: p.name, shelf: p.shelf, before: p.stock, counted: p.counted, qty: 1, supplier: p.supplier,
+            costText: moneyText(toCents(p.cost)), prevCost: toCents(p.cost), price: toCents(p.price) }, ...ls])
   }
 
   async function onScan() {
@@ -134,14 +142,18 @@ export function ScanPage({ mode }: { mode: Mode }) {
   async function save() {
     if (!lines.length) return
     if (mode === 'receive' && lines.some((l) => l.qty < 1)) return toast('Hay productos con cantidad 0: ponéles una cantidad o quitalos', 'warn')
+    if (mode === 'receive' && lines.some((l) => l.costText.trim() && parseMoney(l.costText) === null)) return toast('Hay un costo mal escrito: usá números, por ejemplo 12.500,50', 'warn')
     setBusy(true)
     try {
       if (mode === 'count') {
         const r = await adjustStock(key, lines.map((l) => ({ product_id: l.id, new_qty: l.qty })), 'Conteo inicial')
         toast(`Conteo guardado: ${lines.length} productos (${r.changed} con diferencia)`)
       } else {
-        const r = await receiveGoods(key, lines.map((l) => ({ product_id: l.id, qty: l.qty })), note.trim())
-        toast(`Ingreso ${r.number} confirmado: ${r.units} unidades de ${r.products} productos`)
+        const r = await receiveGoods(key, lines.map((l) => {
+          const c = l.costText.trim() ? parseMoney(l.costText) : null
+          return { product_id: l.id, qty: l.qty, unit_cost: c === null ? null : fromCents(c) }
+        }), note.trim())
+        toast(`Ingreso ${r.number} confirmado: ${r.units} unidades de ${r.products} productos${r.total_cost ? ` · compra ${formatMoney(toCents(r.total_cost))}` : ''}`)
       }
       setLines([])
       setNote('')
@@ -156,6 +168,7 @@ export function ScanPage({ mode }: { mode: Mode }) {
   }
 
   const units = lines.reduce((n, l) => n + l.qty, 0)
+  const total = purchaseTotal(lines.map((l) => ({ qty: l.qty, cost: l.costText.trim() ? parseMoney(l.costText) : null })))
 
   return (
     <div className="page in">
@@ -181,10 +194,14 @@ export function ScanPage({ mode }: { mode: Mode }) {
         ) : (
           <div className="tbl-wrap">
             <table className="tbl">
-              <thead><tr><th>Producto</th><th>Lugar</th><th className="r">Hay ahora</th><th className="r">{c.headQty}</th><th /></tr></thead>
+              <thead><tr><th>Producto</th><th>Lugar</th><th className="r">Hay ahora</th><th className="r">{c.headQty}</th>{mode === 'receive' && <th className="r">Costo unit.</th>}<th /></tr></thead>
               <tbody>
-                {lines.map((l) => (
-                  <tr key={l.id} style={flash === l.id ? { background: 'var(--accent-soft)' } : undefined}>
+                {lines.map((l) => {
+                  const cost = l.costText.trim() ? parseMoney(l.costText) : null
+                  const rise = mode === 'receive' ? costRise(l.prevCost, cost) : null
+                  const margin = rise !== null && cost !== null ? marginWith(l.price, cost) : null
+                  return (<Fragment key={l.id}>
+                  <tr style={flash === l.id ? { background: 'var(--accent-soft)' } : undefined}>
                     <td>
                       <span className="pname">{l.name}</span><span className="psub">{l.code ?? 'sin código'}{l.supplier ? ` · ${l.supplier}` : ''}</span>
                       {mode === 'receive' && !l.counted && <span className="badge b-mute" style={{ marginTop: 4 }}>Sin contar todavía</span>}
@@ -195,17 +212,33 @@ export function ScanPage({ mode }: { mode: Mode }) {
                       <input className="input num" type="number" min={0} style={{ width: 90, textAlign: 'right' }} value={l.qty} aria-label={`Cantidad de ${l.name}`}
                         onChange={(e) => { const n = Math.max(0, Math.floor(Number(e.target.value) || 0)); setLines((ls) => ls.map((x) => (x.id === l.id ? { ...x, qty: n } : x))) }} />
                     </td>
+                    {mode === 'receive' && (
+                      <td className="r">
+                        <div className="money-in-field">
+                          <span aria-hidden>$</span>
+                          <input className="input num" inputMode="decimal" style={{ width: 112, textAlign: 'right' }} value={l.costText} placeholder="sin costo"
+                            aria-label={`Costo unitario de ${l.name}`} aria-invalid={!!l.costText.trim() && cost === null}
+                            onChange={(e) => { const v = e.target.value; setLines((ls) => ls.map((x) => (x.id === l.id ? { ...x, costText: v } : x))) }} />
+                        </div>
+                      </td>
+                    )}
                     <td className="r">
                       <button className="btn sm" onClick={() => setLines((ls) => ls.map((x) => (x.id === l.id ? { ...x, qty: Math.max(0, x.qty - 1) } : x)))} aria-label="Restar uno">−</button>{' '}
                       <button className="btn sm" onClick={() => setLines((ls) => ls.filter((x) => x.id !== l.id))} aria-label="Quitar de la lista">Quitar</button>
                     </td>
                   </tr>
-                ))}
+                  {rise !== null && (
+                    <tr className="subrow"><td colSpan={6}>
+                      <span className="badge b-low">El costo subió {rise}%{margin !== null ? ` · con el precio actual el margen queda en ${margin}%` : ''}: revisá el precio de venta</span>
+                    </td></tr>
+                  )}
+                  </Fragment>)
+                })}
               </tbody>
             </table>
           </div>
         )}
-        <p className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>{lines.length} productos · {units.toLocaleString('es-AR')} unidades. {c.note}</p>
+        <p className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>{lines.length} productos · {units.toLocaleString('es-AR')} unidades{mode === 'receive' && total > 0 ? <> · compra <b className="num" style={{ color: 'var(--ink)' }}>{formatMoney(total)}</b></> : ''}. {c.note}</p>
       </div>
 
       <PickProductModal open={!!pick} onClose={() => setPick(null)} onPick={(p) => void onPicked(p)}

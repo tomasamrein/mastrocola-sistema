@@ -280,10 +280,11 @@ export interface ReceiveResult {
   number: string
   products: number
   units: number
+  total_cost: number
   items: { product_id: string; code: string | null; name: string; before: number; after: number }[]
 }
 
-export async function receiveGoods(key: string, items: { product_id: string; qty: number }[], note: string): Promise<ReceiveResult> {
+export async function receiveGoods(key: string, items: { product_id: string; qty: number; unit_cost?: number | null }[], note: string): Promise<ReceiveResult> {
   return unwrap(await supabase.rpc('receive_goods', { p_key: key, p_items: items, p_note: note || null })) as ReceiveResult
 }
 

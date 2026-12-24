@@ -447,3 +447,10 @@ select.input{appearance:none;-webkit-appearance:none;background-image:url("data:
 .skel{border-radius:14px;background:linear-gradient(100deg,var(--surface-2) 30%,var(--surface-3) 50%,var(--surface-2) 70%);background-size:300% 100%;animation:skel 1.4s ease-in-out infinite}
 @keyframes skel{from{background-position:100% 0}to{background-position:0 0}}
 @media (prefers-reduced-motion:reduce){.skel{animation:none}}
+
+/* ---------- campo de importe con signo $ y subfila de aviso ---------- */
+.money-in-field{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font:500 12.5px var(--mono)}
+.input[aria-invalid="true"]{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-soft)}
+.tbl tr.subrow td{padding-top:0;border-top:0}
+.sumrow.strong{border-top:1px solid var(--line);margin-top:6px;padding-top:9px}
+.sumrow.strong span{color:var(--ink);font-weight:600}

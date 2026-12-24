@@ -8,7 +8,8 @@ import { Icon } from '@/ui/icons'
 
 interface PeriodStats {
   ventas: number; costo: number; ganancia: number; margen: number; n: number; ticket: number
-  contado: number; cuenta: number; cobros: number; reintegros: number; entra: number; ingreso_unidades: number
+  contado: number; cuenta: number; cobros: number; reintegros: number; entra: number
+  compras: number; ingreso_unidades: number; ingreso_sin_costo: number
 }
 interface Metrics {
   days: number; from: string; to: string
@@ -78,14 +79,18 @@ function Body({ m, days, rank, setRank, onClient, onProduct }: {
       <div className="grid g21 mt">
         <div className="card"><h2>Ventas por día <small>Ganancia sobre costo</small></h2><Bars series={m.series} /></div>
         <div className="card">
-          <h2>Entra <small>Plata real del período</small></h2>
+          <h2>Entra y sale <small>Plata real del período</small></h2>
           <div className="sumrow"><span>Ventas de contado</span><b className="num">{money(S.contado)}</b></div>
           <div className="sumrow"><span>Cobros de cuenta corriente</span><b className="num">{money(S.cobros)}</b></div>
           {S.reintegros > 0 && <div className="sumrow"><span>Reintegros por devoluciones</span><b className="num">−{money(S.reintegros)}</b></div>}
-          <div className="total"><span>Entró</span><b className="num" style={{ color: 'var(--good)' }}>{money(S.entra)}</b></div>
-          <p className="muted" style={{ fontSize: 12.5, marginTop: 10 }}>
-            Vendiste {money(S.cuenta)} a cuenta corriente en el período. Ingresaron {S.ingreso_unidades} {S.ingreso_unidades === 1 ? 'unidad' : 'unidades'} de mercadería.
-            No incluye compras ni gastos fijos (alquiler, sueldos).
+          <div className="sumrow strong"><span>Entra</span><b className="num money-in">+{money(S.entra)}</b></div>
+          <div className="sumrow" style={{ marginTop: 10 }}><span>Compra de mercadería</span><b className="num">{money(S.compras)}</b></div>
+          <div className="sumrow strong"><span>Sale</span><b className="num" style={{ color: 'var(--bad)' }}>−{money(S.compras)}</b></div>
+          <div className="total"><span>Diferencia</span><b className="num" style={{ color: S.entra - S.compras >= 0 ? 'var(--good)' : 'var(--bad)' }}>{money(S.entra - S.compras)}</b></div>
+          <p className="hint">
+            Vendiste {money(S.cuenta)} a cuenta corriente en el período.
+            {S.ingreso_sin_costo > 0 && ` ${S.ingreso_sin_costo} ${S.ingreso_sin_costo === 1 ? 'unidad ingresó' : 'unidades ingresaron'} sin costo y no suman a las compras.`}
+            {' '}No incluye gastos fijos (alquiler, sueldos).
           </p>
         </div>
       </div>
