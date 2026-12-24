@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { compareLabel, delta, niceMax, PERIODS, rankBy, shortMoney, type Period, type RankKey, type RankRow } from '@/domain/metrics'
 import { formatMoney, toCents } from '@/lib/money'
 import { supabase } from '@/lib/supabase'
+import { useElementWidth } from '@/lib/useElementWidth'
 import { Icon } from '@/ui/icons'
 
 interface PeriodStats {
@@ -71,8 +72,8 @@ function Body({ m, days, rank, setRank, onClient, onProduct }: {
   return (
     <>
       <div className="grid g3">
-        <div className="tile"><small>Vendido</small><b className="num">{money(S.ventas)}</b><em>{S.n} {S.n === 1 ? 'venta' : 'ventas'} <Delta cur={S.ventas} prev={P.ventas} /></em></div>
-        <div className="tile"><small>Ganancia <span className="muted" style={{ fontWeight: 400 }}>(venta menos costo)</span></small><b className="num" style={{ color: 'var(--good)' }}>{money(S.ganancia)}</b><em>{Math.round(S.margen)}% de margen <Delta cur={S.ganancia} prev={P.ganancia} /></em></div>
+        <div className="tile"><Spark values={m.series.map((d) => d.ventas)} /><small>Vendido</small><b className="num">{money(S.ventas)}</b><em>{S.n} {S.n === 1 ? 'venta' : 'ventas'} <Delta cur={S.ventas} prev={P.ventas} /></em></div>
+        <div className="tile"><Spark values={m.series.map((d) => d.ganancia)} color="var(--good)" /><small>Ganancia <span className="muted" style={{ fontWeight: 400 }}>(venta menos costo)</span></small><b className="num" style={{ color: 'var(--good)' }}>{money(S.ganancia)}</b><em>{Math.round(S.margen)}% de margen <Delta cur={S.ganancia} prev={P.ganancia} /></em></div>
         <div className="tile"><small>Ticket promedio</small><b className="num">{money(S.ticket)}</b><em>por venta <Delta cur={S.ticket} prev={P.ticket} /></em></div>
       </div>
 
@@ -162,32 +163,36 @@ function Body({ m, days, rank, setRank, onClient, onProduct }: {
 const DOW = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
 
 function Bars({ series }: { series: Metrics['series'] }) {
-  const W = 720, H = 240, L = 54, R = 6, T = 10, B = 26
+  // Se dibuja al ancho real del contenedor: el texto de los ejes mide siempre lo mismo, también en el celular.
+  const [ref, W] = useElementWidth<HTMLDivElement>(720)
+  const narrow = W < 520
+  const H = narrow ? 210 : 250, L = narrow ? 40 : 54, R = 6, T = 10, B = 26
   const n = series.length
   const top = niceMax(Math.max(...series.map((d) => d.ventas), 1))
-  const iw = W - L - R, ih = H - T - B, bw = iw / Math.max(n, 1), y0 = T + ih
-  const step = n > 20 ? 4 : n > 12 ? 2 : 1
+  const iw = Math.max(W - L - R, 10), ih = H - T - B, bw = iw / Math.max(n, 1), y0 = T + ih
+  const step = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(iw / (narrow ? 46 : 64)))))
+  const ticks = narrow ? [0, 2, 4] : [0, 1, 2, 3, 4]
   const label = (iso: string, last: boolean) => {
     if (last) return 'hoy'
     const [y, mo, d] = iso.split('-').map(Number) as [number, number, number]
     const dm = `${String(d).padStart(2, '0')}/${String(mo).padStart(2, '0')}`
-    return n <= 8 ? `${DOW[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()]} ${dm}` : dm
+    return n <= 8 && !narrow ? `${DOW[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()]} ${dm}` : dm
   }
   if (series.every((d) => d.ventas === 0)) return <div className="empty"><b>Sin ventas en estos días</b>Cuando vendas, vas a ver acá cómo viene cada día.</div>
   return (
-    <>
-      <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Ventas por día, separadas en costo y ganancia">
+    <div ref={ref}>
+      <svg className="chart" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Ventas por día, separadas en costo y ganancia">
         <defs>
           <linearGradient id="gGain" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--accent)" /><stop offset="1" stopColor="var(--accent-2)" /></linearGradient>
           <linearGradient id="gToday" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--accent-2)" /><stop offset="1" stopColor="var(--accent)" /></linearGradient>
         </defs>
-        {[0, 1, 2, 3, 4].map((i) => {
+        {ticks.map((i) => {
           const y = y0 - (ih * i) / 4
           return <g key={i}><line className="gl" x1={L} x2={W - R} y1={y} y2={y} /><text className="ax" x={L - 8} y={y + 3} textAnchor="end">{i ? shortMoney((top * i) / 4) : '0'}</text></g>
         })}
         {series.map((d, i) => {
           const last = i === n - 1
-          const x = L + i * bw + bw * 0.16, w = bw * 0.68
+          const x = L + i * bw + bw * 0.16, w = Math.max(bw * 0.68, 2)
           const ventas = Math.max(d.ventas, 0)
           const hv = (ih * ventas) / top
           const hc = (ih * Math.max(ventas - d.ganancia, 0)) / top
@@ -197,9 +202,9 @@ function Bars({ series }: { series: Metrics['series'] }) {
               <rect className="hit" x={L + i * bw} y={T} width={bw} height={ih} />
               {ventas > 0 && <>
                 <rect className="c-cost grow" style={{ ['--i' as string]: i }} x={x} y={y0 - hc} width={w} height={Math.max(hc, 0)} />
-                <rect className="c-gain grow" style={{ ['--i' as string]: i }} x={x} y={y0 - hv} width={w} height={Math.max(hv - hc, 0)} rx={3} />
+                <rect className="c-gain grow" style={{ ['--i' as string]: i }} x={x} y={y0 - hv} width={w} height={Math.max(hv - hc, 0)} rx={Math.min(3, w / 2)} />
               </>}
-              {i % step === (n - 1) % step && <text className="ax" x={x + w / 2} y={H - 8} textAnchor="middle">{label(d.day, last)}</text>}
+              {(n - 1 - i) % step === 0 && <text className="ax" x={x + w / 2} y={H - 8} textAnchor="middle">{label(d.day, last)}</text>}
             </g>
           )
         })}
@@ -207,9 +212,23 @@ function Bars({ series }: { series: Metrics['series'] }) {
       <div className="legend">
         <span><i style={{ background: 'var(--surface-3)' }} />Costo de la mercadería</span>
         <span><i style={{ background: 'linear-gradient(var(--accent),var(--accent-2))' }} />Ganancia</span>
-        <span className="muted">Alto total de la barra = lo vendido</span>
+        {!narrow && <span className="muted">Alto total de la barra = lo vendido</span>}
       </div>
-    </>
+    </div>
+  )
+}
+
+/** Minigráfico de tendencia para las tarjetas (área suave + línea). */
+function Spark({ values, color = 'var(--accent)' }: { values: number[]; color?: string }) {
+  if (values.length < 2 || values.every((v) => v === 0)) return null
+  const w = 84, h = 34, mx = Math.max(...values, 1), mn = Math.min(...values, 0)
+  const pts = values.map((v, i) => [(i * (w - 4)) / (values.length - 1) + 2, h - 3 - ((v - mn) / (mx - mn || 1)) * (h - 8)] as const)
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('')
+  return (
+    <svg className="spark" viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+      <path d={`${d}L${w - 2} ${h}L2 ${h}Z`} fill={color} opacity={0.12} />
+      <path d={d} fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   )
 }
 

@@ -90,7 +90,8 @@ textarea.input{height:auto;padding:10px 12px;resize:vertical}
 .input::placeholder{color:var(--faint)}
 label.f{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:14px 0 6px}
 label.f:first-child{margin-top:0}
-.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 14px;margin-top:14px}
+.fgrid:first-child{margin-top:0}
 .hint{font-size:12px;color:var(--muted);margin-top:5px}
 .scan{font:500 17px var(--mono);height:54px;padding:0 14px 0 50px;border:2px solid var(--accent);border-radius:14px;background:var(--surface);box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 12%,transparent)}
 .scanwrap{position:relative}
@@ -207,8 +208,8 @@ svg.chart{width:100%;height:auto;display:block;overflow:visible}
 .total{display:flex;justify-content:space-between;align-items:baseline;padding-top:14px;border-top:1px dashed var(--line-2);margin-top:14px}
 .total span{font-size:13px;color:var(--muted)}
 .total b{font-size:32px;letter-spacing:-.03em;font-weight:600}
-.sumrow{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;color:var(--muted)}
-.sumrow b{color:var(--ink);font-weight:600}
+.sumrow{display:flex;justify-content:space-between;align-items:baseline;gap:14px;font-size:13px;padding:3px 0;color:var(--muted)}
+.sumrow b,.sumrow .num{color:var(--ink);font-weight:600;white-space:nowrap}
 .cred{margin-top:10px;padding:12px;border-radius:12px;background:var(--surface-2);font-size:12.5px}
 .cred .pbar{margin:8px 0 6px}
 
@@ -456,3 +457,56 @@ select.input{appearance:none;-webkit-appearance:none;background-image:url("data:
 .sumrow.strong span{color:var(--ink);font-weight:600}
 .linkbtn{border:0;background:none;padding:0;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
 .linkbtn:hover{text-decoration-thickness:2px}
+
+/* ---------- pulido premium (25/12) ---------- */
+/* Filtros en una sola fila deslizable en el celular */
+@media (max-width:560px){
+  .chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-4px;margin-right:-4px;padding:2px 4px;scroll-snap-type:x proximity;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  .chips.scroll::-webkit-scrollbar{display:none}
+  .chips.scroll .chip{flex:none;scroll-snap-align:start}
+  .scan{font-size:15px;padding-left:46px}
+  .scan::placeholder{font-size:14px}
+  /* Pie de los modales: la acción principal arriba y a lo ancho, el resto de a dos */
+  .modal>footer{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+  .modal>footer>.btn,.modal>footer>a.btn{width:100%;min-width:0;white-space:normal;line-height:1.15;padding:6px 10px}
+  .modal>footer>.btn.primary{grid-column:1/-1;order:-1;height:46px}
+}
+/* Lista de documentos para celular */
+.doclist{display:none;flex-direction:column}
+.doclist .doc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:13px 2px;border-bottom:1px solid var(--line);cursor:pointer;text-align:left;background:none;border-left:0;border-right:0;border-top:0;width:100%;color:inherit}
+.doclist .doc:last-child{border-bottom:0}
+.doclist .doc:active{background:var(--surface-2)}
+.doclist .doc b{font-weight:600;font-size:14px}
+.doclist .doc .meta{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doclist .doc .amt{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.doclist .doc .badge{justify-self:end}
+@media (max-width:560px){.doclist{display:flex}.doctable{display:none}}
+/* Zona para soltar archivos */
+.dropzone{border:1.5px dashed var(--line-2);border-radius:16px;padding:34px 20px;text-align:center;transition:border-color .15s,background .15s}
+.dropzone.over{border-color:var(--accent);background:var(--accent-soft)}
+.dropzone .ic{width:44px;height:44px;margin:0 auto 10px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.dropzone .ic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dropzone b{display:block;font-size:14px;margin-bottom:4px}
+.dropzone p{color:var(--muted);font-size:13px;line-height:1.5}
+/* Caja: arqueo */
+.cash-hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:14px}
+.cash-hero .tile.hero{background:linear-gradient(140deg,#3F6BFF,#6D3BFF);border-color:transparent;color:#fff;box-shadow:0 10px 28px rgba(80,90,255,.28)}
+.cash-hero .tile.hero small,.cash-hero .tile.hero em{color:#ffffffc7}
+.cash-hero .tile.hero b{font-size:34px}
+.cash-grid{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:18px}
+.cash-grid th{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--faint);text-align:right;padding:0 0 8px}
+.cash-grid th:first-child{text-align:left}
+.cash-grid td{padding:10px 0;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cash-grid td:first-child{text-align:left;color:var(--muted);white-space:normal}
+.cash-grid tr.tot td{border-top:1.5px solid var(--ink);font-weight:700;color:var(--ink)}
+.cash-grid td.neg{color:var(--bad)}
+.cash-aside{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line-2);font-size:12.5px;color:var(--muted)}
+.cash-aside b{color:var(--ink);font-weight:600}
+@media (max-width:860px){.cash-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cash-hero .tile.hero{grid-column:1/-1}}
+/* Columnas independientes (Ajustes): sin huecos entre tarjetas de distinto alto */
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.cols2>.col{display:grid;gap:16px;min-width:0}
+@media (max-width:1180px){.cols2{grid-template-columns:minmax(0,1fr)}}
+/* Tarjeta con minigráfico */
+.tile .spark{pointer-events:none}
+.card.dragover{outline:2px dashed var(--accent);outline-offset:-8px}

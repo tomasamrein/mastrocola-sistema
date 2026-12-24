@@ -42,27 +42,38 @@ export function CashPage() {
 
 function CashBody({ c }: { c: CashDay }) {
   const t = cashTotals(c)
+  const nothing = c.sales_count === 0 && c.payments_count === 0 && c.returns_count === 0
+  const cell = (n: number, neg = false) => (n ? <td className={neg ? 'neg' : undefined}>{neg ? '−' : ''}{pesos(n)}</td> : <td className="muted">—</td>)
   return (
     <>
-      <div className="grid g2">
-        <div className="tile" style={{ boxShadow: 'none' }}>
-          <small>Efectivo en caja</small><b className="num">{formatMoney(t.cash)}</b>
-          <em>{pesos(c.sales_cash)} ventas · {pesos(c.payments_cash)} cobros{c.refunds_cash > 0 ? ` · −${pesos(c.refunds_cash)} reintegros` : ''}</em>
+      <div className="cash-hero">
+        <div className="tile hero">
+          <small>Total cobrado</small><b className="num">{formatMoney(t.collected)}</b>
+          <em>{plural(c.sales_count, 'venta', 'ventas')} · {plural(c.payments_count, 'cobro', 'cobros')}{c.returns_count ? ` · ${plural(c.returns_count, 'devolución', 'devoluciones')}` : ''}</em>
         </div>
-        <div className="tile" style={{ boxShadow: 'none' }}>
-          <small>Transferencias</small><b className="num">{formatMoney(t.transfer)}</b>
-          <em>{pesos(c.sales_transfer)} ventas · {pesos(c.payments_transfer)} cobros{c.refunds_transfer > 0 ? ` · −${pesos(c.refunds_transfer)} reintegros` : ''}</em>
-        </div>
+        <div className="tile" style={{ boxShadow: 'none' }}><small>Efectivo en caja</small><b className="num">{formatMoney(t.cash)}</b><em>lo que tiene que haber en el cajón</em></div>
+        <div className="tile" style={{ boxShadow: 'none' }}><small>Transferencias</small><b className="num">{formatMoney(t.transfer)}</b><em>lo que entró al banco</em></div>
       </div>
-      <div style={{ marginTop: 14 }}>
-        <div className="sumrow"><span>Ventas del día ({c.sales_count})</span><b className="num">{pesos(c.sales_total)}</b></div>
-        <div className="sumrow"><span>…de las cuales a cuenta corriente (no entran a la caja)</span><b className="num">{pesos(c.sales_account)}</b></div>
-        <div className="sumrow"><span>Cobros de cuenta corriente ({c.payments_count})</span><b className="num">{formatMoney(t.payments)}</b></div>
-        {c.returns_count > 0 && <div className="sumrow"><span>Devoluciones ({c.returns_count}): reintegrado en el momento</span><b className="num">−{formatMoney(t.refunds)}</b></div>}
-        {c.returns_account > 0 && <div className="sumrow"><span>Devoluciones descontadas de cuentas corrientes</span><b className="num">{pesos(c.returns_account)}</b></div>}
-        <div className="total"><span>Total cobrado</span><b className="num">{formatMoney(t.collected)}</b></div>
-      </div>
-      {c.sales_count === 0 && c.payments_count === 0 && c.returns_count === 0 && <p className="muted" style={{ marginTop: 12, fontSize: 12.5 }}>No hubo movimientos este día.</p>}
+      {nothing ? (
+        <div className="empty" style={{ marginTop: 18 }}><b>No hubo movimientos este día</b>Elegí otro día con el calendario.</div>
+      ) : (
+        <>
+          <table className="cash-grid">
+            <thead><tr><th>Detalle</th><th>Efectivo</th><th>Transferencia</th></tr></thead>
+            <tbody>
+              <tr><td>Ventas de contado</td>{cell(c.sales_cash)}{cell(c.sales_transfer)}</tr>
+              <tr><td>Cobros de cuenta corriente</td>{cell(c.payments_cash)}{cell(c.payments_transfer)}</tr>
+              {(c.refunds_cash > 0 || c.refunds_transfer > 0) && <tr><td>Reintegros por devoluciones</td>{cell(c.refunds_cash, true)}{cell(c.refunds_transfer, true)}</tr>}
+              <tr className="tot"><td>Total</td><td>{formatMoney(t.cash)}</td><td>{formatMoney(t.transfer)}</td></tr>
+            </tbody>
+          </table>
+          <div className="cash-aside">
+            <span>Vendido en el día: <b>{pesos(c.sales_total)}</b></span>
+            <span>A cuenta corriente (no entra a la caja): <b>{pesos(c.sales_account)}</b></span>
+            {c.returns_account > 0 && <span>Devoluciones descontadas de cuentas: <b>{pesos(c.returns_account)}</b></span>}
+          </div>
+        </>
+      )}
     </>
   )
 }

@@ -75,6 +75,7 @@ export function ScanPage({ mode }: { mode: Mode }) {
   const [choose, setChoose] = useState<null | { code: string; hits: CatalogHit[] }>(null)
   const [report, setReport] = useState<PurchaseReport | null>(null)
   const [reading, setReading] = useState(false)
+  const [over, setOver] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const focus = () => inputRef.current?.focus()
@@ -217,7 +218,10 @@ export function ScanPage({ mode }: { mode: Mode }) {
   return (
     <div className="page in">
       <p className="lead">{c.lead}</p>
-      <div className="card">
+      <div className={`card ${over && lines.length ? 'dragover' : ''}`}
+        onDragOver={mode === 'receive' ? (e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true) } } : undefined}
+        onDragLeave={mode === 'receive' ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) } : undefined}
+        onDrop={mode === 'receive' ? (e) => { e.preventDefault(); setOver(false); void onPurchaseFile(e.dataTransfer.files[0]) } : undefined}>
         <div className="row" style={{ marginBottom: 14 }}>
           <div className="sfield" style={{ flex: 1, minWidth: 230 }}>
             <Icon name="scan" />
@@ -232,7 +236,7 @@ export function ScanPage({ mode }: { mode: Mode }) {
               <button className="btn" disabled={reading} onClick={() => fileRef.current?.click()} title="Factura o remito del proveedor en Excel: código, cantidad y costo"><Icon name="upload" />{reading ? 'Leyendo…' : 'Desde Excel'}</button>
             </>
           )}
-          <button className="btn" onClick={() => navigate('/stock')}>Volver a Stock</button>
+          <button className="btn hide-m" onClick={() => navigate('/stock')}>Volver a Stock</button>
           <button className="btn primary" disabled={!lines.length || busy} onClick={() => void save()}>{busy ? 'Guardando…' : `${c.save} (${lines.length})`}</button>
         </div>
         {mode === 'receive' && (
@@ -240,9 +244,16 @@ export function ScanPage({ mode }: { mode: Mode }) {
         )}
 
         {lines.length === 0 ? (
-          <div className="empty"><b>{mode === 'count' ? 'Todavía no contaste nada' : 'Todavía no escaneaste nada'}</b>{c.empty}
-            {mode === 'receive' && <span style={{ display: 'block', marginTop: 6 }}>¿Tenés la factura en Excel? Tocá “Desde Excel” (código, cantidad y costo). <button type="button" className="linkbtn" onClick={downloadTemplate}>Bajar planilla modelo</button></span>}
-          </div>
+          mode === 'receive' ? (
+            <div className={`dropzone ${over ? 'over' : ''}`}>
+              <div className="ic"><Icon name={over ? 'upload' : 'scan'} /></div>
+              <b>{over ? 'Soltá la factura para cargarla' : 'Escaneá el primer repuesto que llegó'}</b>
+              <p>O arrastrá acá la factura del proveedor en Excel (código, cantidad y costo), o tocá “Desde Excel”.<br />
+                <button type="button" className="linkbtn" onClick={downloadTemplate}>Bajar planilla modelo</button></p>
+            </div>
+          ) : (
+            <div className="empty"><b>Todavía no contaste nada</b>{c.empty}</div>
+          )
         ) : (
           <div className="tbl-wrap">
             <table className="tbl">
