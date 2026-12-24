@@ -7,3 +7,10 @@
 - [ ] Un recibo anulado figura "Anulado" con el importe tachado.
 - [ ] "Resumen de cuenta" → elegir cliente → vista previa → Emitir: aparece arriba en la lista.
 - [ ] Con más de 50 documentos aparece "Ver más".
+
+## Cierre de caja
+- [ ] `/caja` (también en el menú, en Accesos rápidos del Inicio y en Ctrl/⌘K "cierre de caja"): Hoy, Ayer u otro día con el calendario.
+- [ ] Efectivo en caja = ventas de contado en efectivo + cobros en efectivo − reintegros en efectivo. Lo mismo para transferencias.
+- [ ] Las ventas a cuenta corriente se informan, pero no suman a la caja. Un pago anulado no cuenta.
+- [ ] "Imprimir cierre" sale prolijo en una hoja.
+- [ ] En el celular: menú "Más" → Documentos abre Documentos (antes abría Presupuestos) y aparece "Cierre de caja".

@@ -20,6 +20,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     { key: 'clientes', to: '/clientes', label: 'Clientes' },
     { key: 'documentos', to: '/presupuestos', label: 'Presupuestos' },
     { key: 'documentos', to: '/documentos', label: 'Documentos' },
+    { key: 'cash', to: '/caja', label: 'Cierre de caja' },
     { key: 'metricas', to: '/metricas', label: 'Métricas' },
   ] },
   { title: 'Sistema', items: [{ key: 'ajustes', to: '/ajustes', label: 'Ajustes' }] },
@@ -119,13 +120,13 @@ export function AppLayout() {
 
       <Modal open={more} onClose={() => setMore(false)} title="Más opciones" size="sm">
         <div className="list">
-          {(['deposito', 'documentos', 'metricas', 'ajustes'] as const).map((k) => {
-            const item = ALL.find((i) => i.key === k)!
+          {['/deposito', '/presupuestos', '/documentos', '/caja', '/metricas', '/ajustes'].map((to) => {
+            const item = ALL.find((i) => i.to === to)!
             return (
-              <div key={k} className="li click" role="button" tabIndex={0}
+              <div key={to} className="li click" role="button" tabIndex={0}
                 onClick={() => { setMore(false); navigate(item.to) }}
                 onKeyDown={(e) => { if (e.key === 'Enter') { setMore(false); navigate(item.to) } }}>
-                <span className="av"><Icon name={k} /></span><div className="t"><b>{item.label}</b></div>
+                <span className="av"><Icon name={item.key} /></span><div className="t"><b>{item.label}</b></div>
               </div>
             )
           })}

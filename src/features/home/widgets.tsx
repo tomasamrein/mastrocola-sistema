@@ -46,6 +46,7 @@ function Acciones() {
         <button className="btn primary lg" onClick={() => navigate('/venta')}><Icon name="venta" />Nueva venta <kbd style={{ marginLeft: 4, background: '#ffffff26', borderColor: '#ffffff30', color: '#fff' }}>F2</kbd></button>
         <button className="btn lg" onClick={() => navigate('/stock/ingreso')}><Icon name="truck" />Ingreso de mercadería</button>
         <button className="btn lg" onClick={() => setPicking(true)}><Icon name="cash" />Registrar un pago</button>
+        <button className="btn lg" onClick={() => navigate('/caja')}><Icon name="clip" />Cierre de caja</button>
         <button className="btn lg" onClick={() => navigate('/stock/conteo')}><Icon name="scan" />Contar stock</button>
         <button className="btn lg" onClick={() => navigate('/stock?accion=nuevo')}><Icon name="plus" />Nuevo producto</button>
       </div>
