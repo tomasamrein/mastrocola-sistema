@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { costRise, marginWith, purchaseTotal } from '@/domain/receive'
 import { normalizeScan } from '@/domain/scan'
+import { toCsv } from '@/domain/csv'
 import { friendlyError } from '@/lib/errors'
 import { formatMoney, fromCents, parseMoney, toCents } from '@/lib/money'
 import { newKey } from '@/lib/idempotency'
@@ -13,6 +14,7 @@ import { useRefreshStock } from './hooks'
 import { NewProductModal, type NewProductDefaults } from './ProductModal'
 import { CatalogChoiceModal } from './CatalogChoiceModal'
 import { PickProductModal } from './PickProductModal'
+import { PurchaseReportModal, readPurchaseFile, type PurchaseReport } from './PurchaseImport'
 
 type Mode = 'count' | 'receive'
 interface Line {
@@ -41,6 +43,17 @@ const COPY = {
   },
 } as const
 
+/** Planilla modelo para importar compras (abre en Excel). */
+function downloadTemplate() {
+  const csv = toCsv(['Código', 'Descripción', 'Cantidad', 'Costo unitario'], [['AR-1001', 'Filtro de aceite (ejemplo)', 4, 1200.5], ['7791234567890', 'Bujía (ejemplo, código de barras)', 2, 900]])
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'planilla-de-compras.csv'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
+}
+
 /** Un código con solo números y 6 o más dígitos es de un envase (EAN/UPC): se puede vincular a un producto. */
 const isBarcode = (s: string) => /^\d{6,}$/.test(s)
 
@@ -60,10 +73,13 @@ export function ScanPage({ mode }: { mode: Mode }) {
   const [pick, setPick] = useState<null | { barcode: string | null; query: string }>(null)
   const [create, setCreate] = useState<NewProductDefaults | null>(null)
   const [choose, setChoose] = useState<null | { code: string; hits: CatalogHit[] }>(null)
+  const [report, setReport] = useState<PurchaseReport | null>(null)
+  const [reading, setReading] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
 
   const focus = () => inputRef.current?.focus()
   useEffect(focus, [])
-  useEffect(() => { pickerOpen.current = !!pick || !!create || !!choose; if (!pick && !create && !choose) setTimeout(focus, 50) }, [pick, create, choose])
+  useEffect(() => { pickerOpen.current = !!pick || !!create || !!choose || !!report; if (!pick && !create && !choose && !report) setTimeout(focus, 50) }, [pick, create, choose, report])
 
   function addLine(p: ProductRow) {
     beep()
@@ -139,6 +155,34 @@ export function ScanPage({ mode }: { mode: Mode }) {
       supplier: null, dictionary: null, stocked: true })
   }
 
+  /** Planilla de compras del proveedor: los renglones reconocidos se suman a la lista con su cantidad y costo. */
+  async function onPurchaseFile(file: File | undefined) {
+    if (!file) return
+    setReading(true)
+    try {
+      const { lines: imported, report: rep } = await readPurchaseFile(file)
+      setLines((ls) => {
+        let next = [...ls]
+        for (const it of imported) {
+          const p = it.product
+          const costText = it.cost !== null ? moneyText(it.cost) : moneyText(toCents(p.cost))
+          const i = next.findIndex((l) => l.id === p.id)
+          if (i >= 0) next[i] = { ...next[i]!, qty: next[i]!.qty + it.qty, costText: it.cost !== null ? costText : next[i]!.costText }
+          else next = [...next, { id: p.id, code: p.code, name: p.name, shelf: p.shelf, before: p.stock, counted: p.counted, qty: it.qty, supplier: p.supplier,
+            costText, prevCost: toCents(p.cost), price: toCents(p.price) }]
+        }
+        return next
+      })
+      if (!note.trim()) setNote(file.name.replace(/\.(xlsx|csv|txt)$/i, ''))
+      setReport(rep)
+    } catch (e) {
+      toast(friendlyError(e), 'bad')
+    } finally {
+      setReading(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
   async function save() {
     if (!lines.length) return
     if (mode === 'receive' && lines.some((l) => l.qty < 1)) return toast('Hay productos con cantidad 0: ponéles una cantidad o quitalos', 'warn')
@@ -182,6 +226,12 @@ export function ScanPage({ mode }: { mode: Mode }) {
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void onScan() } }}
               placeholder={c.placeholder} autoComplete="off" aria-label="Código a escanear" />
           </div>
+          {mode === 'receive' && (
+            <>
+              <input ref={fileRef} type="file" accept=".xlsx,.csv,.txt" hidden onChange={(e) => void onPurchaseFile(e.target.files?.[0])} />
+              <button className="btn" disabled={reading} onClick={() => fileRef.current?.click()} title="Factura o remito del proveedor en Excel: código, cantidad y costo"><Icon name="upload" />{reading ? 'Leyendo…' : 'Desde Excel'}</button>
+            </>
+          )}
           <button className="btn" onClick={() => navigate('/stock')}>Volver a Stock</button>
           <button className="btn primary" disabled={!lines.length || busy} onClick={() => void save()}>{busy ? 'Guardando…' : `${c.save} (${lines.length})`}</button>
         </div>
@@ -190,7 +240,9 @@ export function ScanPage({ mode }: { mode: Mode }) {
         )}
 
         {lines.length === 0 ? (
-          <div className="empty"><b>{mode === 'count' ? 'Todavía no contaste nada' : 'Todavía no escaneaste nada'}</b>{c.empty}</div>
+          <div className="empty"><b>{mode === 'count' ? 'Todavía no contaste nada' : 'Todavía no escaneaste nada'}</b>{c.empty}
+            {mode === 'receive' && <span style={{ display: 'block', marginTop: 6 }}>¿Tenés la factura en Excel? Tocá “Desde Excel” (código, cantidad y costo). <button type="button" className="linkbtn" onClick={downloadTemplate}>Bajar planilla modelo</button></span>}
+          </div>
         ) : (
           <div className="tbl-wrap">
             <table className="tbl">
@@ -246,6 +298,7 @@ export function ScanPage({ mode }: { mode: Mode }) {
         onCreate={(typed) => { const barcode = pick?.barcode ?? ''; setPick(null); setCreate({ ean: barcode, name: barcode ? '' : typed }) }} />
       <CatalogChoiceModal code={choose?.code ?? null} hits={choose?.hits ?? []} onClose={() => setChoose(null)} onPick={(h) => void adopt(h)}
         onOther={() => { const c = choose; setChoose(null); if (c) setPick(isBarcode(c.code) ? { barcode: c.code, query: '' } : { barcode: null, query: c.code }) }} />
+      {report && <PurchaseReportModal report={report} onClose={() => setReport(null)} />}
       <NewProductModal open={!!create} onClose={() => setCreate(null)} onCreated={onCreated} defaults={create ?? undefined} />
     </div>
   )

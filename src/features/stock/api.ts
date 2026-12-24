@@ -354,3 +354,16 @@ export async function countCatalog(): Promise<number> {
   if (error) throw error
   return count ?? 0
 }
+
+export interface PurchaseMatch {
+  query: string; matched: 'ean' | 'code' | 'ref'; id: string; code: string | null; name: string; shelf: string | null
+  stock: number; counted: boolean; cost: number; price: number; supplier: string | null
+}
+/** Reconoce los códigos de una planilla de compras (código de barras, código propio o del proveedor). */
+export async function matchPurchaseCodes(codes: string[]): Promise<PurchaseMatch[]> {
+  const out: PurchaseMatch[] = []
+  for (let i = 0; i < codes.length; i += 500) {
+    out.push(...(unwrap(await supabase.rpc('match_purchase_codes', { p_codes: codes.slice(i, i + 500) })) as PurchaseMatch[]))
+  }
+  return out
+}
