@@ -59,6 +59,7 @@ export interface ProductFull {
   code: string | null
   supplier_id: string | null
   dictionary_id: string | null
+  category_id: string | null
   ean: string | null
   internal_ref: string | null
   name: string
@@ -102,6 +103,8 @@ export interface ProductInput {
   supplier_id: string
   /** solo sirve mientras el producto no tiene código: al elegirla se genera (CE-001) */
   dictionary_id: string
+  /** rubro ('' = sin rubro) */
+  category_id: string
 }
 
 export interface Equivalent {
@@ -207,7 +210,7 @@ export async function listShelves(): Promise<Shelf[]> {
 
 export async function getProduct(id: string): Promise<ProductFull> {
   return unwrap(
-    await supabase.from('products').select('id,code,ean,internal_ref,name,brand,shelf,min_stock,cost,price,stock,counted_at,active,part_type,vehicle,measure_mm,equiv_code,supplier_id,dictionary_id').eq('id', id).single(),
+    await supabase.from('products').select('id,code,ean,internal_ref,name,brand,shelf,min_stock,cost,price,stock,counted_at,active,part_type,vehicle,measure_mm,equiv_code,supplier_id,dictionary_id,category_id').eq('id', id).single(),
   ) as ProductFull
 }
 
@@ -223,7 +226,7 @@ export async function getMovements(productId: string): Promise<Movement[]> {
 }
 
 export async function saveProduct(id: string | null, d: ProductInput): Promise<ProductFull> {
-  const { dictionary_id, ...rest } = d
+  const { dictionary_id, category_id, ...rest } = d
   const data = {
     ...rest,
     shelf: d.shelf || null, brand: d.brand || null, ean: d.ean || null, internal_ref: d.internal_ref || null,
@@ -231,11 +234,10 @@ export async function saveProduct(id: string | null, d: ProductInput): Promise<P
     measure_mm: d.measure_mm === '' ? null : Number(d.measure_mm),
   }
   const saved = unwrap(await supabase.rpc('upsert_product', { p_id: id, p_data: data })) as ProductFull
-  if (dictionary_id && !saved.code) {
-    await assignDictionary([saved.id], dictionary_id)
-    return getProduct(saved.id)
-  }
-  return saved
+  let reload = false
+  if ((category_id || null) !== (saved.category_id ?? null)) { await setProductCategory([saved.id], category_id || null); reload = true }
+  if (dictionary_id && !saved.code) { await assignDictionary([saved.id], dictionary_id); reload = true }
+  return reload ? getProduct(saved.id) : saved
 }
 
 export async function adjustStock(key: string, items: { product_id: string; new_qty: number }[], reason: string): Promise<AdjustResult> {
@@ -366,4 +368,19 @@ export async function matchPurchaseCodes(codes: string[]): Promise<PurchaseMatch
     out.push(...(unwrap(await supabase.rpc('match_purchase_codes', { p_codes: codes.slice(i, i + 500) })) as PurchaseMatch[]))
   }
   return out
+}
+
+// ---------------------------------------------------------------- rubros
+export interface Category { id: string; name: string; products: number }
+export async function listCategories(): Promise<Category[]> {
+  return unwrap(await supabase.rpc('list_categories')) as Category[]
+}
+export async function saveCategory(id: string | null, name: string): Promise<{ id: string; name: string }> {
+  return unwrap(await supabase.rpc('save_category', { p_id: id, p_name: name })) as { id: string; name: string }
+}
+export async function deleteCategory(id: string): Promise<{ released: number }> {
+  return unwrap(await supabase.rpc('delete_category', { p_id: id })) as { released: number }
+}
+export async function setProductCategory(ids: string[], categoryId: string | null): Promise<{ changed: number; unchanged: number }> {
+  return unwrap(await supabase.rpc('set_product_category', { p_ids: ids, p_category: categoryId })) as { changed: number; unchanged: number }
 }

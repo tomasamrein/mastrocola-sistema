@@ -60,6 +60,12 @@ export function describeAudit(r: AuditRow): { title: string; detail: string } {
       return { title: who, detail: `${money(a.total)}${a.reason ? ` · ${String(a.reason)}` : ''}` }
     case 'payment_voided':
       return { title: `${who} anulado`, detail: `${money(a.amount)}${a.reason ? ` · ${String(a.reason)}` : ''}` }
+    case 'category_rename':
+      return { title: 'Rubro renombrado', detail: change('', b.name, a.name, String).trim() }
+    case 'category_delete':
+      return { title: `Rubro borrado · ${String(b.name ?? '')}`, detail: Number(b.products) > 0 ? `${num(b.products)} productos quedaron sin rubro` : '' }
+    case 'category_assign':
+      return { title: a.name ? `Rubro ${String(a.name)}` : 'Productos sin rubro', detail: `${num(a.products)} ${Number(a.products) === 1 ? 'producto' : 'productos'}` }
     case 'business_update': {
       const keys = Object.keys(BUSINESS_FIELDS).filter((k) => JSON.stringify(b[k] ?? null) !== JSON.stringify(a[k] ?? null))
       return { title: 'Datos del negocio', detail: keys.length ? `cambió ${keys.map((k) => BUSINESS_FIELDS[k]).join(', ')}` : '' }

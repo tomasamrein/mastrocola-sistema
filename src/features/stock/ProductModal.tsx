@@ -12,7 +12,7 @@ import { adjustStock, restoreProduct, saveProduct, type Movement, type ProductFu
 import { DeleteModal } from './DeleteModal'
 import { Label } from './Label'
 import { ProductForm } from './ProductForm'
-import { useDictionary, useEquivalents, useMovements, useProduct, useRefreshStock, useShelves, useSuppliers } from './hooks'
+import { useCategories, useDictionary, useEquivalents, useMovements, useProduct, useRefreshStock, useShelves, useSuppliers } from './hooks'
 import { StatusBadge, statusOf } from './status'
 import { formatShortDateTime } from '@/lib/dates'
 
@@ -31,6 +31,7 @@ export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id:
   const { data: shelves = [] } = useShelves()
   const { data: suppliers = [] } = useSuppliers()
   const { data: dictionary = [] } = useDictionary()
+  const { data: categories = [] } = useCategories()
   const refresh = useRefreshStock()
   const toast = useToast()
   const print = usePrint()
@@ -134,6 +135,7 @@ export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id:
                     : <div className="bcwrap"><span className="muted" style={{ fontSize: 12.5 }}>Sin código propio todavía. Elegí su entrada del diccionario (ej.: Correa elástica → CE-001) y se genera el código para imprimir la etiqueta y pegarla en el producto.</span><button className="btn sm primary" style={{ marginTop: 8 }} onClick={() => setTab('edit')}><Icon name="tag" />Elegir entrada del diccionario</button></div>}
                   <div>
                     {p.supplier_id && <div className="sumrow"><span>Proveedor</span><b>{suppliers.find((s) => s.id === p.supplier_id)?.name ?? '—'}</b></div>}
+                    <div className="sumrow"><span>Rubro</span><b>{categories.find((c) => c.id === p.category_id)?.name ?? 'Sin rubro'}</b></div>
                     {p.dictionary_id && <div className="sumrow"><span>Diccionario</span><b>{dictionary.find((d) => d.id === p.dictionary_id)?.name ?? '—'}</b></div>}
                     <div className="sumrow"><span>Costo</span><b className="num">{p.cost > 0 ? formatMoney(toCents(p.cost)) : '—'}</b></div>
                     <div className="sumrow"><span>Código del fabricante</span><b>{p.ean ?? '—'}</b></div>
@@ -180,7 +182,7 @@ export function ProductModal({ id, onClose, onDeleted, startTab = 'res' }: { id:
             ) : <div className="empty">Sin movimientos todavía.</div>)}
             {tab === 'edit' && (
               <>
-                <ProductForm formId="edit" initial={p} shelves={shelves} suppliers={suppliers} dictionary={dictionary} busy={busy} submitLabel="Guardar cambios" onSubmit={(i) => void onSave(i)} onCancel={() => setTab('res')} />
+                <ProductForm formId="edit" initial={p} shelves={shelves} suppliers={suppliers} dictionary={dictionary} categories={categories} busy={busy} submitLabel="Guardar cambios" onSubmit={(i) => void onSave(i)} onCancel={() => setTab('res')} />
                 <div className="card" style={{ marginTop: 16, boxShadow: 'none', background: 'var(--surface-2)' }}>
                   <h2 style={{ fontSize: 14 }}>Ajustar stock <small>Después de contar en la estantería</small></h2>
                   <div className="fgrid">
@@ -214,6 +216,7 @@ export function NewProductModal({ open, onClose, onCreated, defaults }: { open: 
   const { data: shelves = [] } = useShelves()
   const { data: suppliers = [] } = useSuppliers()
   const { data: dictionary = [] } = useDictionary()
+  const { data: categories = [] } = useCategories()
   const refresh = useRefreshStock()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
@@ -236,7 +239,7 @@ export function NewProductModal({ open, onClose, onCreated, defaults }: { open: 
 
   return (
     <Modal open={open} onClose={onClose} title="Nuevo producto" sub={defaults?.ean ? <>Código de barras <span className="mono">{defaults.ean}</span> · queda “Sin proveedor” salvo que elijas uno</> : 'Si no tiene código de barras, elegí su entrada del diccionario y se genera el código para imprimir la etiqueta'}>
-      <ProductForm formId="new" initial={null} defaults={{ ...defaults, dictionary: defaults?.ean ? '' : dictionary.find((d) => d.prefix === 'MAS')?.id ?? '' }} shelves={shelves} suppliers={suppliers} dictionary={dictionary} busy={busy} askStock submitLabel="Guardar y ver etiqueta" onSubmit={(i, s) => void onSubmit(i, s)} onCancel={onClose} />
+      <ProductForm formId="new" initial={null} defaults={{ ...defaults, dictionary: defaults?.ean ? '' : dictionary.find((d) => d.prefix === 'MAS')?.id ?? '' }} shelves={shelves} suppliers={suppliers} dictionary={dictionary} categories={categories} busy={busy} askStock submitLabel="Guardar y ver etiqueta" onSubmit={(i, s) => void onSubmit(i, s)} onCancel={onClose} />
     </Modal>
   )
 }

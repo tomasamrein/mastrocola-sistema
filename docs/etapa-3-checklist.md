@@ -50,3 +50,8 @@
 
 ## Presupuestar sin stock
 - [ ] En Nueva venta se puede agregar un repuesto sin stock (o más de lo que hay): avisa, marca "Sin stock" / "Solo hay N", no deja confirmar la venta pero sí "Guardar presupuesto" (también con F4).
+
+## Rubros
+- [ ] Ajustes → Rubros: crear (Frenos, Embrague, Motor…), renombrar y borrar (los productos quedan "Sin rubro").
+- [ ] Stock: elegir productos → "Rubro" → asignar uno existente o crear uno nuevo ahí mismo. En la ficha del producto también se elige.
+- [ ] Métricas → "Qué rubro mueve el negocio" agrupa por rubro (ya no por pasillo).

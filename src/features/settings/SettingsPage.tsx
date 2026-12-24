@@ -9,6 +9,7 @@ import { useTheme } from '@/ui/Theme'
 import { useToast } from '@/ui/Toast'
 import { DEFAULT_DOC_FOOTER, updateBusiness, type Business, type BusinessInput } from '../stock/api'
 import { useBusiness } from '../stock/hooks'
+import { CategoriesCard } from '../stock/CategoryModals'
 import { buildExport, listAudit, type ExportKind } from './api'
 
 export function SettingsPage() {
@@ -22,6 +23,7 @@ export function SettingsPage() {
           {biz && <RulesCard biz={biz} />}
           <ExportCard />
         </div>
+        <CategoriesCard />
         <AuditCard />
         <ExtrasCard />
       </div>

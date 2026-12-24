@@ -113,6 +113,9 @@ function Body({ m, days, rank, setRank, onClient, onProduct }: {
         </div>
         <div className="card"><h2>Qué rubro mueve el negocio <small>Por ventas</small></h2>
           {m.categories.length === 0 ? <div className="empty">Sin ventas en el período.</div> : <Donut items={m.categories} />}
+          {m.categories.length > 0 && m.categories.every((c) => c.name === 'Sin rubro') && (
+            <p className="hint" style={{ marginTop: 12 }}>Todavía no hay rubros asignados. Crealos en Ajustes → Rubros y asignalos desde Stock para ver qué mueve el negocio.</p>
+          )}
         </div>
       </div>
 
