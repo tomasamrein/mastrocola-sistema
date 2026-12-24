@@ -9,6 +9,8 @@ import { useBusiness } from '../stock/hooks'
 import { createStatement } from './api'
 import { useRefreshClients, useStatement, useStatementPreview } from './hooks'
 import { StatementPaper } from './StatementPaper'
+import { statementMessage } from '@/domain/doc-messages'
+import { WhatsAppButton } from '@/ui/WhatsAppButton'
 
 /**
  * Resumen de cuenta. Con `savedId` muestra uno ya emitido; sin él, la vista previa
@@ -47,6 +49,7 @@ export function StatementModal({ clientId, savedId, onClose }: { clientId: strin
       footer={<>
         <button className="btn" onClick={onClose}>Cerrar</button>
         {!emittedId && <button className="btn primary" disabled={!doc || busy} onClick={() => void emit()}>{busy ? 'Emitiendo…' : 'Emitir y numerar'}</button>}
+        {emittedId && <WhatsAppButton phone={doc?.client.phone} text={doc ? statementMessage(biz?.name ?? 'MAS Repuestos', doc) : null} />}
         {emittedId && <button className="btn primary" disabled={!doc} onClick={() => doc && print(<StatementPaper doc={doc} biz={biz} />)}><Icon name="print" />Imprimir</button>}
       </>}
     >

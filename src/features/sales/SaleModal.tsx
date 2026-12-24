@@ -8,6 +8,8 @@ import { ReturnModal, ReturnViewModal } from '../returns/ReturnModal'
 import { useBusiness } from '../stock/hooks'
 import { useSale } from './hooks'
 import { RemitoPaper } from './RemitoPaper'
+import { saleMessage } from '@/domain/doc-messages'
+import { WhatsAppButton } from '@/ui/WhatsAppButton'
 
 /** Un remito ya emitido, para verlo, reimprimirlo o registrar una devolución. */
 export function SaleModal({ id, onClose }: { id: string; onClose: () => void }) {
@@ -24,6 +26,7 @@ export function SaleModal({ id, onClose }: { id: string; onClose: () => void }) 
         footer={<>
           <button className="btn" onClick={onClose}>Cerrar</button>
           <button className="btn" disabled={!canReturn} onClick={() => setReturning(true)}><Icon name="swap" />Devolver repuestos</button>
+          <WhatsAppButton phone={doc?.client?.phone} text={doc ? saleMessage(biz?.name ?? 'MAS Repuestos', doc) : null} />
           <button className="btn primary" disabled={!doc} onClick={() => doc && print(<RemitoPaper sale={doc} biz={biz} />)}><Icon name="print" />Imprimir</button>
         </>}
       >

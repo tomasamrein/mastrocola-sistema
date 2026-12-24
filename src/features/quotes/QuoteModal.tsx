@@ -6,6 +6,8 @@ import { usePrint } from '@/ui/Print'
 import { useBusiness } from '../stock/hooks'
 import { useQuote } from './hooks'
 import { QuotePaper } from './QuotePaper'
+import { quoteMessage } from '@/domain/doc-messages'
+import { WhatsAppButton } from '@/ui/WhatsAppButton'
 
 /** Un presupuesto emitido: verlo, imprimirlo o convertirlo en venta. */
 export function QuoteModal({ id, onClose, justSaved = false }: { id: string; onClose: () => void; justSaved?: boolean }) {
@@ -20,6 +22,7 @@ export function QuoteModal({ id, onClose, justSaved = false }: { id: string; onC
       sub={doc ? formatMoney(toCents(doc.total)) : undefined}
       footer={<>
         <button className="btn" onClick={onClose}>{justSaved ? 'Seguir vendiendo' : 'Cerrar'}</button>
+        <WhatsAppButton phone={doc?.client?.phone} text={doc ? quoteMessage(biz?.name ?? 'MAS Repuestos', doc) : null} />
         <button className="btn" disabled={!doc} onClick={() => doc && print(<QuotePaper quote={doc} biz={biz} />)}><Icon name="print" />Imprimir</button>
         {canConvert && <button className="btn primary" onClick={() => navigate(`/venta?presupuesto=${doc.id}`)}><Icon name="swap" />Convertir en venta</button>}
       </>}

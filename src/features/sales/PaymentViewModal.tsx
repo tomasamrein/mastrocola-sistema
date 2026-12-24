@@ -13,6 +13,8 @@ import { useRefreshReturns } from '../returns/hooks'
 import { METHOD_LABEL, voidPayment } from './api'
 import { usePayment } from './hooks'
 import { ReceiptPaper } from './ReceiptPaper'
+import { paymentMessage } from '@/domain/doc-messages'
+import { WhatsAppButton } from '@/ui/WhatsAppButton'
 
 /** Un pago ya registrado. Se puede anular con un motivo: deja de contar en la cuenta, pero queda en el historial. */
 export function PaymentViewModal({ id, onClose }: { id: string; onClose: () => void }) {
@@ -47,7 +49,7 @@ export function PaymentViewModal({ id, onClose }: { id: string; onClose: () => v
       open onClose={onClose} size="sm" title={p ? `Pago · recibo ${p.number}` : 'Pago'} sub={p ? formatMoney(toCents(p.amount)) : undefined}
       footer={asking
         ? <><button className="btn" onClick={() => setAsking(false)}>Volver</button><button className="btn primary" disabled={!reason.trim() || busy} onClick={() => void confirm()}>{busy ? 'Anulando…' : 'Anular pago'}</button></>
-        : <><button className="btn" onClick={onClose}>Cerrar</button>{p && !p.voided && <button className="btn" onClick={() => setAsking(true)}>Anular pago…</button>}{p && <button className="btn primary" onClick={() => print(<ReceiptPaper pay={p} biz={biz} />)}><Icon name="print" />Imprimir recibo</button>}</>}
+        : <><button className="btn" onClick={onClose}>Cerrar</button>{p && !p.voided && <button className="btn" onClick={() => setAsking(true)}>Anular pago…</button>}{p && !p.voided && <WhatsAppButton phone={p.client.phone} text={paymentMessage(biz?.name ?? 'MAS Repuestos', p)} />}{p && <button className="btn primary" onClick={() => print(<ReceiptPaper pay={p} biz={biz} />)}><Icon name="print" />Imprimir recibo</button>}</>}
     >
       {isLoading ? <div className="empty">Cargando…</div> : !p ? <div className="empty">No encontramos el pago.</div> : (
         <>
