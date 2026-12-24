@@ -47,3 +47,6 @@
 - [ ] "Desde Excel": subir la factura del proveedor (.xlsx o .csv con Código / Cantidad / Costo): los productos reconocidos se suman a la lista; los que no, aparecen en el resumen con el motivo.
 - [ ] "Bajar planilla modelo" descarga el formato esperado.
 - [ ] Métricas → Entra y sale: la compra de mercadería suma lo ingresado con costo.
+
+## Presupuestar sin stock
+- [ ] En Nueva venta se puede agregar un repuesto sin stock (o más de lo que hay): avisa, marca "Sin stock" / "Solo hay N", no deja confirmar la venta pero sí "Guardar presupuesto" (también con F4).

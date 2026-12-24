@@ -117,15 +117,15 @@ export function SalePage() {
 
   const totals = cartTotals(lines, discount)
   const problems = cartProblems(lines)
+  const quoteProblems = cartProblems(lines, true)
   const low = belowMinimum(lines)
   const onAccount = payType === 'cuenta' && client !== null
 
   function addProduct(p: ProductRow) {
     if (!p.active) return toast(`“${p.name}” está archivado`, 'warn')
-    if (p.stock <= 0) return toast(p.counted ? `“${p.name}” no tiene stock` : `“${p.name}” todavía no se contó en el depósito`, 'warn')
     if (p.price <= 0) return toast(`“${p.name}” no tiene precio cargado`, 'warn')
-    const r = addToCart(linesRef.current, { productId: p.id, name: p.name, code: p.code, price: toCents(p.price), cost: toCents(p.cost), shelf: p.shelf, stock: p.stock, minStock: p.min_stock })
-    if (r.capped) return toast(`De “${p.name}” solo hay ${p.stock}`, 'warn')
+    const r = addToCart(linesRef.current, { productId: p.id, name: p.name, code: p.code, price: toCents(p.price), cost: toCents(p.cost), shelf: p.shelf, stock: Math.max(p.stock, 0), minStock: p.min_stock })
+    if (r.over) toast(p.stock > 0 ? `De “${p.name}” solo hay ${p.stock}: se puede presupuestar, no vender` : `“${p.name}” no tiene stock: se puede presupuestar, no vender`, 'warn')
     update(() => r.lines)
     beep()
     setFlash(p.id)
@@ -180,7 +180,7 @@ export function SalePage() {
   }
 
   async function saveQuote() {
-    if (!lines.length || problems.length) return
+    if (!lines.length || quoteProblems.length) return
     setBusy(true)
     try {
       const r = await createQuote(key, client?.id ?? null, discount, lines.map((l) => ({ product_id: l.productId, qty: l.qty })))
@@ -193,6 +193,15 @@ export function SalePage() {
       setBusy(false)
     }
   }
+
+  // F4: guardar presupuesto (sin pisar los atajos globales: F2 venta, Ctrl/⌘ K y "/" buscador).
+  const saveQuoteRef = useRef(saveQuote)
+  saveQuoteRef.current = saveQuote
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'F4' && !document.querySelector('[role=dialog]')) { e.preventDefault(); void saveQuoteRef.current() } }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const useBar = onAccount && client.creditLimit > 0 ? Math.min(100, ((client.balance + fromCents(totals.total)) / client.creditLimit) * 100) : null
   const afterBalance = onAccount ? client.balance + fromCents(totals.total) : 0
@@ -247,7 +256,7 @@ export function SalePage() {
                           <span className="pname">{l.name}</span>
                           <span className="psub">
                             {l.code ?? 'sin código'}{l.shelf && <> · <span className="tag">{l.shelf}</span></>}
-                            {l.qty > l.stock ? <span className="badge b-out" style={{ marginLeft: 6 }}>Solo hay {l.stock}</span>
+                            {l.qty > l.stock ? <span className="badge b-out" style={{ marginLeft: 6 }}>{l.stock > 0 ? `Solo hay ${l.stock}` : 'Sin stock'}</span>
                               : l.minStock > 0 && l.stock - l.qty <= l.minStock ? <span className="badge b-low" style={{ marginLeft: 6 }}>Quedará bajo el mínimo</span> : null}
                           </span>
                         </td>
@@ -322,10 +331,10 @@ export function SalePage() {
             <Icon name="check" />{busy ? 'Registrando…' : 'Confirmar venta'}
           </button>
           <div className="row" style={{ marginTop: 8 }}>
-            {!fromQuote && <button type="button" className="btn block sp" disabled={!lines.length || problems.length > 0 || busy} onClick={() => void saveQuote()}><Icon name="documentos" />Guardar presupuesto</button>}
+            {!fromQuote && <button type="button" className="btn block sp" disabled={!lines.length || quoteProblems.length > 0 || busy} onClick={() => void saveQuote()} title="Atajo: F4"><Icon name="documentos" />Guardar presupuesto <kbd>F4</kbd></button>}
             <button type="button" className="btn ghost" disabled={!lines.length && !fromQuote} onClick={() => { update(() => []); setDiscount(0); setFromQuote(null) }}>Vaciar</button>
           </div>
-          {problems.map((p) => <p key={p} className="hint" style={{ color: 'var(--bad)' }}>{p}. Ajustá la cantidad para confirmar.</p>)}
+          {problems.map((p) => <p key={p} className="hint" style={{ color: 'var(--bad)' }}>{p}. {quoteProblems.length === 0 ? 'Para vender, ajustá la cantidad; como presupuesto se puede guardar igual.' : 'Cargá el precio para seguir.'}</p>)}
           {low.length > 0 && problems.length === 0 && <p className="hint">{low.length === 1 ? `“${low[0]!.name}” va a quedar` : `${low.length} productos van a quedar`} bajo el mínimo: conviene pedir.</p>}
         </div>
       </div>
