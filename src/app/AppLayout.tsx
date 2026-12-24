@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { AlertsBell } from './AlertsBell'
 import { CommandPalette } from './CommandPalette'
@@ -26,6 +26,17 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   { title: 'Sistema', items: [{ key: 'ajustes', to: '/ajustes', label: 'Ajustes' }] },
 ]
 const ALL = GROUPS.flatMap((g) => g.items)
+
+/** Mientras baja el código de una pantalla: esqueleto sobrio, sin saltos. */
+function PageLoading() {
+  return (
+    <div className="page" aria-busy="true" aria-label="Cargando">
+      <div className="skel" style={{ height: 18, width: '42%', marginBottom: 18 }} />
+      <div className="grid g3">{[0, 1, 2].map((i) => <div key={i} className="skel" style={{ height: 104 }} />)}</div>
+      <div className="skel mt" style={{ height: 280 }} />
+    </div>
+  )
+}
 
 function titleFor(path: string): string {
   if (path.startsWith('/stock/conteo')) return 'Contar stock'
@@ -105,7 +116,7 @@ export function AppLayout() {
             <button type="button" className="btn primary hide-m" onClick={() => navigate('/venta')}><Icon name="plus" />Nueva venta</button>
           </div>
         </header>
-        <Outlet />
+        <Suspense fallback={<PageLoading />}><Outlet /></Suspense>
       </main>
 
       <nav className="tabbar" aria-label="Secciones">
