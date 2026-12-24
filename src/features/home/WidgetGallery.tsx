@@ -57,6 +57,8 @@ const PREVIEWS: Record<WidgetId, ReactNode> = {
   quien_debe: <MiniRows rows={[['Taller Rodríguez', 'Deuda más vieja: 45 días', '$ 50.000'], ['Gomería Sur', 'Al día', '$ 12.000']]} />,
   actividad: <MiniRows rows={[['Remito 0001-00000012', 'Hoy 10:32 · cuenta corriente', '$ 8.000'], ['Pago · recibo 0001-00000004', 'Ayer · efectivo', '$ 5.000']]} />,
   reponer_lista: <MiniRows rows={[['Filtro de aire', 'Proveedor Arcore · hay 1, mínimo 4'], ['Bujía NGK', 'Sin proveedor · hay 0, mínimo 6']]} />,
+  caja_hoy: <MiniTile label="Caja del día" value="$ 96.400" note="$ 61.400 efectivo · $ 35.000 transf." />,
+  sin_comprar: <MiniRows rows={[['Taller Rodríguez', 'Última compra hace 42 días'], ['Gomería Sur', 'Todavía no compró']]} />,
   primeros_pasos: <ol className="steps"><li><div><b>Cargá los productos.</b></div></li><li><div><b>Imprimí las etiquetas.</b></div></li><li><div><b>Contá el depósito.</b></div></li></ol>,
 }
 

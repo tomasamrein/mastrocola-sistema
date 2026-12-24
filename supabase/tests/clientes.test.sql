@@ -3,7 +3,7 @@
 -- (El FIFO con pagos se prueba cuando existan los pagos, en la etapa de cobranzas.)
 do $$
 declare
-  v_uid uuid; v_a jsonb; v_b jsonb; v_c jsonb; v_id_a uuid; v_id_b uuid; v_id_c uuid; r record; v_n int;
+  v_uid uuid; v_a jsonb; v_b jsonb; v_c jsonb; v_id_a uuid; v_id_b uuid; v_id_c uuid; r record; v_n int; v_prod uuid;
 begin
   select id into v_uid from auth.users limit 1;
   perform set_config('request.jwt.claim.sub', v_uid::text, true);
@@ -40,6 +40,16 @@ begin
   select count(*) into v_n from list_clients('taller uno', 'all');   assert v_n = 1, 'busca por nombre';
   select count(*) into v_n from list_clients('santa fe', 'all');     assert v_n >= 1, 'busca por ciudad';
   assert (select name from list_clients('zqxcli', 'all') limit 1) = 'zqxcli Taller Uno', 'ordena por saldo descendente';
+
+  -- Última compra y "sin comprar": A compra hoy; B y C nunca compraron
+  insert into products (name, price, cost) values ('zqxcli bujia', 1000, 600) returning id into v_prod;
+  perform adjust_stock(gen_random_uuid(), jsonb_build_array(jsonb_build_object('product_id', v_prod, 'new_qty', 5)), 'test');
+  perform create_sale(gen_random_uuid(), v_id_a, 'cuenta', null, 0, jsonb_build_array(jsonb_build_object('product_id', v_prod, 'qty', 1)), true);
+  assert (select last_purchase_days from list_clients('taller uno', 'all')) = 0, 'compró hoy';
+  assert (select last_purchase_days from list_clients('taller dos', 'all')) is null, 'nunca compró';
+  select count(*) into v_n from list_clients('zqxcli', 'idle');      assert v_n = 2, 'sin comprar: B y C';
+  assert not exists (select 1 from list_clients('zqxcli', 'idle') where id = v_id_a), 'el que compró hoy no está';
+  select count(*) into v_n from list_clients('zqxcli', 'idle', 100, 0, 1); assert v_n = 2, 'umbral configurable';
 
   -- Auditoría del límite de crédito
   perform upsert_client(v_id_b, jsonb_build_object('credit_limit', 7000));

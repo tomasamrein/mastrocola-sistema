@@ -3,17 +3,11 @@ import { useQuery } from '@tanstack/react-query'
 import { cashTotals, longDay, previousDay, type CashDay } from '@/domain/cash'
 import { arDate } from '@/lib/dates'
 import { formatMoney, toCents } from '@/lib/money'
-import { supabase } from '@/lib/supabase'
 import { Icon } from '@/ui/icons'
 import { usePrint } from '@/ui/Print'
 import type { Business } from '../stock/api'
 import { useBusiness } from '../stock/hooks'
-
-async function getCashDay(date: string): Promise<CashDay> {
-  const { data, error } = await supabase.rpc('cash_day', { p_date: date })
-  if (error) throw new Error(error.message)
-  return data as CashDay
-}
+import { getCashDay } from './api'
 
 const pesos = (n: number) => formatMoney(toCents(n))
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`

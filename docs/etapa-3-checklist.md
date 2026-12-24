@@ -32,3 +32,12 @@
 - [ ] Ranking por unidades, ganancia o ventas; tocar un producto abre su ficha.
 - [ ] Rubros = pasillo de la estantería (completar estanterías y pasillos con Nico para que tenga sentido).
 - [ ] Mejores clientes (abre el cliente), plata en la calle por antigüedad y stock parado (sin ventas en 30 días, a costo).
+
+## WhatsApp
+- [ ] Remito, presupuesto, recibo y resumen emitido tienen botón "WhatsApp": abre el chat del cliente con el detalle escrito (artículos, total, saldo o vigencia).
+- [ ] Cliente sin teléfono o con un fijo: el botón queda gris y explica por qué. Cargar el celular con característica (342 555-1234).
+
+## Clientes e Inicio
+- [ ] La lista muestra cuándo compró cada uno ("compró hace 12 días", "sin compras").
+- [ ] Filtro "Sin comprar hace 30 días": los que no compran hace más de 30 días o nunca compraron, el más viejo arriba.
+- [ ] Inicio → Personalizar → Agregar módulo: "Caja del día" (abre el cierre de caja) y "Clientes sin comprar".

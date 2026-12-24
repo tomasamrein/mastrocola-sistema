@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase'
 
-export type ClientFilter = 'all' | 'debt' | 'overdue' | 'over'
+export type ClientFilter = 'all' | 'debt' | 'overdue' | 'over' | 'idle'
 
 export interface ClientRow {
   id: string
@@ -14,6 +14,8 @@ export interface ClientRow {
   oldest_days: number | null
   over_limit: boolean
   active: boolean
+  /** días desde la última compra; null = nunca compró */
+  last_purchase_days: number | null
   total_count: number
 }
 
