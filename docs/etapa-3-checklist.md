@@ -23,3 +23,12 @@
 - [ ] Historial de cambios: cambiar un precio y verlo arriba con antes → después; filtros por tipo.
 - [ ] Descargar Productos, Clientes y Movimientos: abren en Excel con tildes y comas decimales bien.
 - [ ] Claro / Oscuro.
+
+## Métricas
+- [ ] Hoy / 7 días / 30 días: Vendido, Ganancia (con margen) y Ticket promedio, con la flecha contra el período anterior.
+- [ ] Todo es neto de devoluciones: devolver un repuesto baja lo vendido, la ganancia y el ranking.
+- [ ] Ventas por día: barras con costo y ganancia; "hoy" resaltado.
+- [ ] Entra: ventas de contado + cobros − reintegros. Se aclara lo vendido a cuenta y las unidades ingresadas (no hay costo de compra: el módulo de compras está fuera de alcance).
+- [ ] Ranking por unidades, ganancia o ventas; tocar un producto abre su ficha.
+- [ ] Rubros = pasillo de la estantería (completar estanterías y pasillos con Nico para que tenga sentido).
+- [ ] Mejores clientes (abre el cliente), plata en la calle por antigüedad y stock parado (sin ventas en 30 días, a costo).

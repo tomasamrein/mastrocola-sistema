@@ -8,7 +8,7 @@ import { CashPage } from '@/features/cash/CashPage'
 import { ClientsPage } from '@/features/clients/ClientsPage'
 import { DepositoPage } from '@/features/deposito/DepositoPage'
 import { DocumentsPage } from '@/features/documents/DocumentsPage'
-import { PlaceholderPage } from '@/features/home/PlaceholderPage'
+import { MetricsPage } from '@/features/metrics/MetricsPage'
 import { QuotesPage } from './features/quotes/QuotesPage'
 import { SalePage } from '@/features/sales/SalePage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
@@ -41,7 +41,7 @@ function Gate() {
         <Route path="presupuestos" element={<QuotesPage />} />
         <Route path="documentos" element={<DocumentsPage />} />
         <Route path="caja" element={<CashPage />} />
-        <Route path="metricas" element={<PlaceholderPage icon="metricas" title="Métricas" stage="Etapa 3" text="Cuánto vendés, cuánto ganás y qué se mueve." />} />
+        <Route path="metricas" element={<MetricsPage />} />
         <Route path="ajustes" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
