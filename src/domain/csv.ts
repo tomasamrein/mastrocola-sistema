@@ -29,6 +29,19 @@ export function parseCsv(input: string): string[][] {
   return rows.filter((r) => r.some((c) => c.trim() !== ''))
 }
 
+/**
+ * Arma un CSV que Excel en español abre bien: separador `;`, BOM para las tildes, comillas cuando hace falta
+ * y números con coma decimal (1234,5).
+ */
+export function toCsv(header: string[], rows: (string | number | null | undefined)[][]): string {
+  const cell = (v: string | number | null | undefined) => {
+    if (v === null || v === undefined) return ''
+    const s = typeof v === 'number' ? String(v).replace('.', ',') : v
+    return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  return '﻿' + [header, ...rows].map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n'
+}
+
 /** Separador más probable según la primera línea (fuera de comillas). */
 function detectDelimiter(text: string): string {
   const counts: Record<string, number> = { ',': 0, ';': 0, '\t': 0 }

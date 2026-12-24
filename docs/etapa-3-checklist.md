@@ -14,3 +14,12 @@
 - [ ] Las ventas a cuenta corriente se informan, pero no suman a la caja. Un pago anulado no cuenta.
 - [ ] "Imprimir cierre" sale prolijo en una hoja.
 - [ ] En el celular: menú "Más" → Documentos abre Documentos (antes abría Presupuestos) y aparece "Cierre de caja".
+
+## Ajustes
+- [ ] Completar los datos reales del negocio con Nico (nombre, CUIT, condición de IVA, dirección, teléfono): salen en el encabezado de remitos, recibos, presupuestos, devoluciones y resúmenes. El CUIT inválido no se guarda.
+- [ ] Cambiar los días para marcar deuda vencida (p. ej. 45) y ver que cambian los vencidos en Clientes y en el Inicio.
+- [ ] Cambiar el factor del pedido sugerido y ver que cambian las cantidades en Stock → Pedido sugerido.
+- [ ] Leyenda al pie: escribir una y ver que sale en un remito impreso; vacía vuelve a "Documento interno, sin validez fiscal."
+- [ ] Historial de cambios: cambiar un precio y verlo arriba con antes → después; filtros por tipo.
+- [ ] Descargar Productos, Clientes y Movimientos: abren en Excel con tildes y comas decimales bien.
+- [ ] Claro / Oscuro.

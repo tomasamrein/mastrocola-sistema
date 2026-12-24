@@ -11,6 +11,7 @@ import { DocumentsPage } from '@/features/documents/DocumentsPage'
 import { PlaceholderPage } from '@/features/home/PlaceholderPage'
 import { QuotesPage } from './features/quotes/QuotesPage'
 import { SalePage } from '@/features/sales/SalePage'
+import { SettingsPage } from '@/features/settings/SettingsPage'
 import { LinkBarcodesPage } from '@/features/stock/LinkBarcodesPage'
 import { ReorderPage } from '@/features/stock/ReorderPage'
 import { CountPage, ReceivePage } from '@/features/stock/ScanPage'
@@ -41,7 +42,7 @@ function Gate() {
         <Route path="documentos" element={<DocumentsPage />} />
         <Route path="caja" element={<CashPage />} />
         <Route path="metricas" element={<PlaceholderPage icon="metricas" title="Métricas" stage="Etapa 3" text="Cuánto vendés, cuánto ganás y qué se mueve." />} />
-        <Route path="ajustes" element={<PlaceholderPage icon="ajustes" title="Ajustes" stage="Etapa 3" text="Datos del negocio, reglas de alertas y copias de seguridad." />} />
+        <Route path="ajustes" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
