@@ -1,24 +1,30 @@
+import { lazy, type ComponentType } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AppLayout } from '@/app/AppLayout'
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider'
 import { LoginPage } from '@/features/auth/LoginPage'
-import { HomePage } from '@/features/home/HomePage'
-import { CashPage } from '@/features/cash/CashPage'
-import { ClientsPage } from '@/features/clients/ClientsPage'
-import { DepositoPage } from '@/features/deposito/DepositoPage'
-import { DocumentsPage } from '@/features/documents/DocumentsPage'
-import { MetricsPage } from '@/features/metrics/MetricsPage'
-import { QuotesPage } from './features/quotes/QuotesPage'
-import { SalePage } from '@/features/sales/SalePage'
-import { SettingsPage } from '@/features/settings/SettingsPage'
-import { LinkBarcodesPage } from '@/features/stock/LinkBarcodesPage'
-import { ReorderPage } from '@/features/stock/ReorderPage'
-import { CountPage, ReceivePage } from '@/features/stock/ScanPage'
-import { StockPage } from '@/features/stock/StockPage'
 import { PrintProvider } from '@/ui/Print'
 import { ThemeProvider } from '@/ui/Theme'
 import { ToastProvider } from '@/ui/Toast'
+
+// Cada pantalla se descarga recién cuando se abre (la primera carga en el celular del depósito queda liviana).
+const page = <T extends Record<string, unknown>>(load: () => Promise<T>, name: keyof T) =>
+  lazy(() => load().then((m) => ({ default: m[name] as ComponentType })))
+const HomePage = page(() => import('@/features/home/HomePage'), 'HomePage')
+const CashPage = page(() => import('@/features/cash/CashPage'), 'CashPage')
+const ClientsPage = page(() => import('@/features/clients/ClientsPage'), 'ClientsPage')
+const DepositoPage = page(() => import('@/features/deposito/DepositoPage'), 'DepositoPage')
+const DocumentsPage = page(() => import('@/features/documents/DocumentsPage'), 'DocumentsPage')
+const MetricsPage = page(() => import('@/features/metrics/MetricsPage'), 'MetricsPage')
+const QuotesPage = page(() => import('@/features/quotes/QuotesPage'), 'QuotesPage')
+const SalePage = page(() => import('@/features/sales/SalePage'), 'SalePage')
+const SettingsPage = page(() => import('@/features/settings/SettingsPage'), 'SettingsPage')
+const LinkBarcodesPage = page(() => import('@/features/stock/LinkBarcodesPage'), 'LinkBarcodesPage')
+const ReorderPage = page(() => import('@/features/stock/ReorderPage'), 'ReorderPage')
+const CountPage = page(() => import('@/features/stock/ScanPage'), 'CountPage')
+const ReceivePage = page(() => import('@/features/stock/ScanPage'), 'ReceivePage')
+const StockPage = page(() => import('@/features/stock/StockPage'), 'StockPage')
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: true } } })
 

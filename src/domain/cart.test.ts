@@ -4,14 +4,15 @@ import { addToCart, belowMinimum, cartProblems, cartTotals, type CartLine } from
 const base = { productId: 'a', name: 'Bujía', code: 'BU-001', price: 100050, cost: 60000, shelf: 'A-1', stock: 5, minStock: 2 }
 
 describe('carrito', () => {
-  it('agrega y suma de a uno sin pasarse del stock', () => {
+  it('agrega y suma de a uno; avisa cuando se pasa del stock (para presupuestar)', () => {
     let lines: CartLine[] = []
     for (let i = 0; i < 5; i++) lines = addToCart(lines, base).lines
     expect(lines).toHaveLength(1)
     expect(lines[0]!.qty).toBe(5)
     const r = addToCart(lines, base)
-    expect(r.capped).toBe(true)
-    expect(r.lines[0]!.qty).toBe(5)
+    expect(r.over).toBe(true)
+    expect(r.lines[0]!.qty).toBe(6)
+    expect(addToCart([], { ...base, stock: 0 }).over).toBe(true)
   })
 
   it('calcula subtotal, descuento y total a peso entero (igual que la base)', () => {
@@ -26,5 +27,8 @@ describe('carrito', () => {
     expect(belowMinimum([{ ...base, qty: 2 }])).toHaveLength(0)
     expect(cartProblems([{ ...base, qty: 6 }])).toEqual(['De “Bujía” solo quedan 5'])
     expect(cartProblems([{ ...base, price: 0, qty: 1 }])[0]).toContain('no tiene precio')
+    expect(cartProblems([{ ...base, qty: 6 }], true)).toEqual([])
+    expect(cartProblems([{ ...base, stock: 0, qty: 1 }])).toEqual(['“Bujía” no tiene stock'])
+    expect(cartProblems([{ ...base, price: 0, qty: 1 }], true)).toHaveLength(1)
   })
 })

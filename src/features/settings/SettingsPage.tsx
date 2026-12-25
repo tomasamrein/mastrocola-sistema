@@ -9,6 +9,7 @@ import { useTheme } from '@/ui/Theme'
 import { useToast } from '@/ui/Toast'
 import { DEFAULT_DOC_FOOTER, updateBusiness, type Business, type BusinessInput } from '../stock/api'
 import { useBusiness } from '../stock/hooks'
+import { CategoriesCard } from '../stock/CategoryModals'
 import { buildExport, listAudit, type ExportKind } from './api'
 
 export function SettingsPage() {
@@ -16,14 +17,17 @@ export function SettingsPage() {
   return (
     <div className="page in">
       <p className="lead">Los datos de tu negocio que salen en cada documento, las reglas de las alertas y el historial de cambios.</p>
-      <div className="grid g2" style={{ alignItems: 'start' }}>
-        {biz ? <BusinessCard biz={biz} /> : <div className="card"><div className="empty">Cargando…</div></div>}
-        <div style={{ display: 'grid', gap: 16 }}>
+      <div className="cols2">
+        <div className="col">
+          {biz ? <BusinessCard biz={biz} /> : <div className="card"><div className="skel" style={{ height: 320 }} /></div>}
+          <CategoriesCard />
+          <ExtrasCard />
+        </div>
+        <div className="col">
           {biz && <RulesCard biz={biz} />}
           <ExportCard />
+          <AuditCard />
         </div>
-        <AuditCard />
-        <ExtrasCard />
       </div>
     </div>
   )
@@ -195,7 +199,7 @@ function AuditCard() {
   return (
     <div className="card">
       <h2>Historial de cambios <small>Quién cambió qué y cuándo</small></h2>
-      <div className="chips" style={{ marginBottom: 8 }}>
+      <div className="chips scroll" style={{ marginBottom: 8 }}>
         {AUDIT_FILTERS.map((f) => <button key={f.key} className="chip" aria-pressed={filter === f.key} onClick={() => { setFilter(f.key); setLimit(30) }}>{f.label}</button>)}
       </div>
       {error ? <div className="callout bad"><Icon name="alert" /><div>No pudimos leer el historial.</div></div> : isLoading ? <div className="empty">Cargando…</div> : rows.length === 0 ? (

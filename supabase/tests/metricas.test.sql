@@ -46,8 +46,8 @@ begin
   select e into x from jsonb_array_elements(m->'clients') e where e->>'client_id' = v_cli::text;
   assert x is not null and (x->>'rev')::numeric = 4500 and (x->>'n')::int = 1, 'mejor cliente neto: ' || coalesce(x::text, 'null');
 
-  -- Rubros: productos sin estantería caen en "Sin ubicación"
-  assert exists (select 1 from jsonb_array_elements(m->'categories') e where e->>'name' = 'Sin ubicación'), 'rubro sin ubicación';
+  -- Rubros: productos sin rubro caen en "Sin rubro"
+  assert exists (select 1 from jsonb_array_elements(m->'categories') e where e->>'name' = 'Sin rubro'), 'sin rubro';
 
   -- Stock parado: el que no se vendió aparece, valorizado a costo (10 × 300); los vendidos no
   assert exists (select 1 from products where id = v_idle and stocked), 'el producto está en el depósito';

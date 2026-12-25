@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { COMMON_MEASURES, formatMeasure } from '@/domain/product-attrs'
 import { formatMoney, fromCents, marginPct, parseMoney } from '@/lib/money'
-import type { DictionaryEntry, ProductFull, ProductInput, Shelf, Supplier } from './api'
+import type { Category, DictionaryEntry, ProductFull, ProductInput, Shelf, Supplier } from './api'
 
 const toField = (v: number | null | undefined) => (v ? String(v).replace('.', ',') : '')
 
@@ -12,6 +12,7 @@ interface Props {
   shelves: Shelf[]
   suppliers: Supplier[]
   dictionary: DictionaryEntry[]
+  categories: Category[]
   busy: boolean
   submitLabel: string
   /** solo al crear: cantidad que hay hoy en el depósito */
@@ -21,7 +22,7 @@ interface Props {
   formId: string
 }
 
-export function ProductForm({ initial, defaults, shelves, suppliers, dictionary, busy, submitLabel, askStock, onSubmit, onCancel, formId }: Props) {
+export function ProductForm({ initial, defaults, shelves, suppliers, dictionary, categories, busy, submitLabel, askStock, onSubmit, onCancel, formId }: Props) {
   const [name, setName] = useState(initial?.name ?? defaults?.name ?? '')
   const [brand, setBrand] = useState(initial?.brand ?? '')
   const [shelf, setShelf] = useState(initial?.shelf ?? '')
@@ -35,6 +36,7 @@ export function ProductForm({ initial, defaults, shelves, suppliers, dictionary,
   const [vehicle, setVehicle] = useState(initial?.vehicle ?? '')
   const [supplier, setSupplier] = useState(initial?.supplier_id ?? '')
   const [dict, setDict] = useState(initial?.dictionary_id ?? defaults?.dictionary ?? '')
+  const [category, setCategory] = useState(initial?.category_id ?? '')
   const [measure, setMeasure] = useState(initial?.measure_mm == null ? '' : String(initial.measure_mm))
   const [equiv, setEquiv] = useState(initial?.equiv_code ?? '')
   const measures = useMemo(() => {
@@ -64,7 +66,7 @@ export function ProductForm({ initial, defaults, shelves, suppliers, dictionary,
     if (stockN !== null && (!Number.isInteger(stockN) || stockN < 0)) return setError('La cantidad tiene que ser un número entero desde 0')
     setError('')
     onSubmit({ name: name.trim(), brand: brand.trim(), shelf, ean: ean.trim(), internal_ref: ref.trim(), min_stock: minN, cost: fromCents(costC), price: fromCents(priceC),
-      part_type: partType.trim(), vehicle: vehicle.trim(), measure_mm: measure, equiv_code: equiv.trim(), supplier_id: supplier, dictionary_id: dict }, stockN)
+      part_type: partType.trim(), vehicle: vehicle.trim(), measure_mm: measure, equiv_code: equiv.trim(), supplier_id: supplier, dictionary_id: dict, category_id: category }, stockN)
   }
 
   return (
@@ -90,6 +92,13 @@ export function ProductForm({ initial, defaults, shelves, suppliers, dictionary,
             {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </div>
+        <div>
+          <label className="f" htmlFor={`${formId}-cat`}>Rubro</label>
+          <select id={`${formId}-cat`} className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">Sin rubro</option>
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
         <div><label className="f" htmlFor={`${formId}-brand`}>Marca</label><input id={`${formId}-brand`} className="input" value={brand} onChange={(e) => setBrand(e.target.value)} /></div>
         <div>
           <label className="f" htmlFor={`${formId}-shelf`}>Estantería</label>
@@ -98,9 +107,9 @@ export function ProductForm({ initial, defaults, shelves, suppliers, dictionary,
             {shelves.map((s) => <option key={s.code} value={s.code}>{s.code} · {s.name}</option>)}
           </select>
         </div>
+        <div><label className="f" htmlFor={`${formId}-min`}>Stock mínimo (avisa al llegar)</label><input id={`${formId}-min`} className="input" type="number" min={0} value={min} onChange={(e) => setMin(e.target.value)} /></div>
         <div><label className="f" htmlFor={`${formId}-cost`}>Costo</label><input id={`${formId}-cost`} className="input" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="$" /></div>
         <div><label className="f" htmlFor={`${formId}-price`}>Precio de venta</label><input id={`${formId}-price`} className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="$" /></div>
-        <div><label className="f" htmlFor={`${formId}-min`}>Stock mínimo (avisa al llegar)</label><input id={`${formId}-min`} className="input" type="number" min={0} value={min} onChange={(e) => setMin(e.target.value)} /></div>
         {askStock && (
           <div><label className="f" htmlFor={`${formId}-stock`}>Cantidad que hay hoy</label><input id={`${formId}-stock`} className="input" type="number" min={0} value={stock} onChange={(e) => setStock(e.target.value)} placeholder="Dejalo vacío si no lo contaste" /></div>
         )}

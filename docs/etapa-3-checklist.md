@@ -41,3 +41,17 @@
 - [ ] La lista muestra cuándo compró cada uno ("compró hace 12 días", "sin compras").
 - [ ] Filtro "Sin comprar hace 30 días": los que no compran hace más de 30 días o nunca compraron, el más viejo arriba.
 - [ ] Inicio → Personalizar → Agregar módulo: "Caja del día" (abre el cierre de caja) y "Clientes sin comprar".
+
+## Ingresos con costo e importación de compras (25/12)
+- [ ] Ingreso de mercadería: cada renglón trae el costo actual; cambiarlo actualiza el costo del producto al confirmar (queda en el historial). Si sube más de 8 % avisa con el margen que queda.
+- [ ] "Desde Excel": subir la factura del proveedor (.xlsx o .csv con Código / Cantidad / Costo): los productos reconocidos se suman a la lista; los que no, aparecen en el resumen con el motivo.
+- [ ] "Bajar planilla modelo" descarga el formato esperado.
+- [ ] Métricas → Entra y sale: la compra de mercadería suma lo ingresado con costo.
+
+## Presupuestar sin stock
+- [ ] En Nueva venta se puede agregar un repuesto sin stock (o más de lo que hay): avisa, marca "Sin stock" / "Solo hay N", no deja confirmar la venta pero sí "Guardar presupuesto" (también con F4).
+
+## Rubros
+- [ ] Ajustes → Rubros: crear (Frenos, Embrague, Motor…), renombrar y borrar (los productos quedan "Sin rubro").
+- [ ] Stock: elegir productos → "Rubro" → asignar uno existente o crear uno nuevo ahí mismo. En la ficha del producto también se elige.
+- [ ] Métricas → "Qué rubro mueve el negocio" agrupa por rubro (ya no por pasillo).

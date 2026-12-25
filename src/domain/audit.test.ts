@@ -28,6 +28,11 @@ describe('historial de cambios', () => {
     const d = describeAudit(row('business_update', { name: 'A', phone: '1', settings: { debt_days: 30 } }, { name: 'B', phone: '1', settings: { debt_days: 45 } }, 'Datos del negocio'))
     expect(d.detail).toBe('cambió nombre, reglas')
   })
+  it('rubros', () => {
+    expect(describeAudit(row('category_rename', { name: 'Freno' }, { name: 'Frenos' }, 'Frenos')).detail).toBe('Freno → Frenos')
+    expect(describeAudit(row('category_assign', null, { name: 'Frenos', products: 3 }, 'Frenos'))).toEqual({ title: 'Rubro Frenos', detail: '3 productos' })
+    expect(describeAudit(row('category_delete', { name: 'Varios', products: 0 }, null)).detail).toBe('')
+  })
   it('acción desconocida no rompe', () => {
     expect(describeAudit(row('otra_cosa', null, null, null)).title).toBe('otra_cosa')
   })

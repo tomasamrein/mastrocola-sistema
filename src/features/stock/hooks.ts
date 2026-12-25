@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { countCatalog, getReorderPlan, getBusiness, getShelfOverview, getEquivalents, listCatalog, getMovements, getProduct, getSummary, listDictionary, listShelves, listSuppliers, searchProducts, type StockFilters } from './api'
+import { countCatalog, getReorderPlan, getBusiness, getShelfOverview, getEquivalents, listCatalog, getMovements, getProduct, getSummary, listDictionary, listShelves, listSuppliers, searchProducts, type StockFilters, listCategories } from './api'
 
 export const useBusiness = () => useQuery({ queryKey: ['business'], queryFn: getBusiness, staleTime: 10 * 60_000 })
 export const useShelfOverview = () => useQuery({ queryKey: ['shelf-overview'], queryFn: getShelfOverview })
@@ -8,6 +8,7 @@ export const useSummary = () => useQuery({ queryKey: ['summary'], queryFn: getSu
 export const useShelves = () => useQuery({ queryKey: ['shelves'], queryFn: listShelves, staleTime: 5 * 60_000 })
 export const useSuppliers = () => useQuery({ queryKey: ['suppliers'], queryFn: listSuppliers, staleTime: 60_000 })
 export const useDictionary = () => useQuery({ queryKey: ['dictionary'], queryFn: listDictionary, staleTime: 60_000 })
+export const useCategories = () => useQuery({ queryKey: ['categories'], queryFn: listCategories, staleTime: 60_000 })
 export const useProduct = (id: string | null) => useQuery({ queryKey: ['product', id], queryFn: () => getProduct(id!), enabled: !!id })
 export const useEquivalents = (id: string | null) =>
   useQuery({ queryKey: ['equivalents', id], queryFn: () => getEquivalents(id!), enabled: !!id })
@@ -59,5 +60,7 @@ export function useRefreshStock() {
     void qc.invalidateQueries({ queryKey: ['equivalents'] })
     void qc.invalidateQueries({ queryKey: ['suppliers'] })
     void qc.invalidateQueries({ queryKey: ['dictionary'] })
+    void qc.invalidateQueries({ queryKey: ['categories'] })
+    void qc.invalidateQueries({ queryKey: ['metrics'] })
   }
 }

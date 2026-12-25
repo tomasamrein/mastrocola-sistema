@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import type { WidgetId } from '@/domain/dashboard'
 import { formatMoney, toCents } from '@/lib/money'
 import { Icon } from '@/ui/icons'
+import { useElementSize } from '@/lib/useElementWidth'
 import { formatShortDateTime } from '@/lib/dates'
 import { useReorderPlan, useSummary } from '../stock/hooks'
 import type { ClientRow } from '../clients/api'
@@ -114,9 +115,13 @@ function Unidades() {
 function VentasDia() {
   const [days, setDays] = useState<7 | 30>(7)
   const { data = [], isLoading } = useSalesSeries(days)
+  // Se dibuja en píxeles reales del módulo (que se puede agrandar): el texto de los ejes no se deforma ni se achica.
+  const [ref, size] = useElementSize<HTMLDivElement>(SIZE0)
+  const W = size.width, H = Math.max(size.height, 120)
   const max = Math.max(...data.map((d) => d.ventas), 1)
-  const W = 600, H = 220, pad = 22, bw = (W - pad * 2) / Math.max(data.length, 1)
+  const pad = 8, base = H - 22, bw = (W - pad * 2) / Math.max(data.length, 1)
   const total = data.reduce((s, d) => s + d.ventas, 0)
+  const step = Math.max(1, Math.ceil(data.length / Math.max(1, Math.floor(W / 52))))
   const label = (iso: string) => { const [, m, d] = iso.split('-'); return `${d}/${m}` }
   return (
     <Card title="Ventas por día" aside={
@@ -124,25 +129,31 @@ function VentasDia() {
         {([7, 30] as const).map((d) => <button key={d} aria-pressed={days === d} onClick={() => setDays(d)}>{d} días</button>)}
       </span>}>
       {isLoading ? <Empty title="Cargando…" /> : total === 0 ? <Empty title="Todavía no hay ventas en este período" text="Cuando vendas, vas a ver acá cómo viene cada día." /> : (
-        <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Ventas de los últimos ${days} días, total ${money(total)}`} preserveAspectRatio="none" style={{ height: '100%', minHeight: 120 }}>
-          {[0, 0.5, 1].map((f) => <line key={f} className="gl" x1={pad} x2={W - pad} y1={H - 20 - f * (H - 40)} y2={H - 20 - f * (H - 40)} />)}
-          {data.map((d, i) => {
-            const h = (d.ventas / max) * (H - 40)
-            const x = pad + i * bw + bw * 0.18
-            const show = days === 7 || i % 5 === 0 || i === data.length - 1
-            return (
-              <g key={d.day} className="bar-g">
-                <title>{`${label(d.day)} · ${money(d.ventas)} · ${d.n} ${d.n === 1 ? 'venta' : 'ventas'}`}</title>
-                <rect x={x} y={H - 20 - h} width={bw * 0.64} height={Math.max(h, d.ventas > 0 ? 2 : 0)} rx={3} style={{ fill: i === data.length - 1 ? 'var(--accent)' : 'var(--accent-line)' }} />
-                {show && <text className="ax" x={x + bw * 0.32} y={H - 5} textAnchor="middle">{label(d.day)}</text>}
-              </g>
-            )
-          })}
-        </svg>
+        <div ref={ref} style={{ height: '100%', minHeight: 120 }}>
+          <svg className="chart" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Ventas de los últimos ${days} días, total ${money(total)}`}>
+            {[0, 0.5, 1].map((f) => <line key={f} className="gl" x1={pad} x2={W - pad} y1={base - f * (base - 12)} y2={base - f * (base - 12)} />)}
+            {data.map((d, i) => {
+              const h = (d.ventas / max) * (base - 12)
+              const x = pad + i * bw + bw * 0.18
+              const last = i === data.length - 1
+              return (
+                <g key={d.day} className="bar-g">
+                  <title>{`${label(d.day)} · ${money(d.ventas)} · ${d.n} ${d.n === 1 ? 'venta' : 'ventas'}`}</title>
+                  <rect className="grow" x={x} y={base - h} width={Math.max(bw * 0.64, 2)} height={Math.max(h, d.ventas > 0 ? 2 : 0)} rx={Math.min(4, bw * 0.3)}
+                    style={{ ['--i' as string]: i, fill: last ? 'url(#gHome)' : 'var(--accent-line)' }} />
+                  {(data.length - 1 - i) % step === 0 && <text className="ax" x={x + bw * 0.32} y={H - 6} textAnchor="middle">{last ? 'hoy' : label(d.day)}</text>}
+                </g>
+              )
+            })}
+            <defs><linearGradient id="gHome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--accent-2)" /><stop offset="1" stopColor="var(--accent)" /></linearGradient></defs>
+          </svg>
+        </div>
       )}
     </Card>
   )
 }
+
+const SIZE0 = { width: 600, height: 220 }
 
 // ------------------------------------------------------------------ listas
 function Row({ ic, tone, title, sub, right, onClick }: { ic: 'stock' | 'clientes' | 'venta' | 'cash' | 'documentos' | 'swap'; tone?: 'bad' | 'warn'; title: string; sub: string; right?: ReactNode; onClick?: () => void }) {

@@ -16,13 +16,15 @@ export interface CartLine {
 
 export const DISCOUNTS = [0, 3, 5, 10] as const
 
-/** Suma 1 al producto si ya está en el carrito (sin pasarse del stock) o lo agrega arriba. */
-export function addToCart(lines: CartLine[], line: Omit<CartLine, 'qty'>): { lines: CartLine[]; capped: boolean } {
+/**
+ * Suma 1 al producto si ya está en el carrito o lo agrega arriba. Puede pasarse del stock (sirve para presupuestar):
+ * `over` avisa que con esa cantidad no se puede vender.
+ */
+export function addToCart(lines: CartLine[], line: Omit<CartLine, 'qty'>): { lines: CartLine[]; over: boolean } {
   const i = lines.findIndex((l) => l.productId === line.productId)
-  if (i === -1) return { lines: [{ ...line, qty: 1 }, ...lines], capped: false }
+  if (i === -1) return { lines: [{ ...line, qty: 1 }, ...lines], over: line.stock < 1 }
   const cur = lines[i]!
-  if (cur.qty >= cur.stock) return { lines, capped: true }
-  return { lines: lines.map((l, j) => (j === i ? { ...l, qty: l.qty + 1 } : l)), capped: false }
+  return { lines: lines.map((l, j) => (j === i ? { ...l, qty: l.qty + 1 } : l)), over: cur.qty + 1 > cur.stock }
 }
 
 export function cartTotals(lines: readonly CartLine[], discountPct: number): { subtotal: Cents; discount: Cents; total: Cents; units: number; profit: Cents } {
@@ -35,12 +37,12 @@ export function cartTotals(lines: readonly CartLine[], discountPct: number): { s
 /** Productos que van a quedar por debajo de su mínimo (o sin stock) después de la venta. */
 export const belowMinimum = (lines: readonly CartLine[]): CartLine[] => lines.filter((l) => l.minStock > 0 && l.stock - l.qty <= l.minStock)
 
-/** Líneas que no se pueden vender: cantidad mayor al stock, o sin precio. */
-export function cartProblems(lines: readonly CartLine[]): string[] {
+/** Lo que impide confirmar: sin precio siempre; cantidad mayor al stock solo para vender (un presupuesto sí puede). */
+export function cartProblems(lines: readonly CartLine[], forQuote = false): string[] {
   const out: string[] = []
   for (const l of lines) {
     if (l.price <= 0) out.push(`“${l.name}” no tiene precio cargado`)
-    else if (l.qty > l.stock) out.push(`De “${l.name}” solo quedan ${l.stock}`)
+    else if (!forQuote && l.qty > l.stock) out.push(l.stock > 0 ? `De “${l.name}” solo quedan ${l.stock}` : `“${l.name}” no tiene stock`)
   }
   return out
 }
