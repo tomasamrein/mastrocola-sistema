@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decodeCsv, parseCsv } from './csv'
+import { decodeCsv, parseCsv, toCsv } from './csv'
 
 describe('parseCsv', () => {
   it('lee comillas con coma adentro y mantiene las celdas vacías', () => {
@@ -21,5 +21,14 @@ describe('decodeCsv', () => {
   it('cae a Windows-1252 si no es UTF-8', () => {
     expect(decodeCsv(new Uint8Array([0x42, 0x75, 0x6a, 0xed, 0x61]).buffer)).toBe('Bujía')
     expect(decodeCsv(new TextEncoder().encode('Bujía').buffer as ArrayBuffer)).toBe('Bujía')
+  })
+})
+
+describe('toCsv (exportar para Excel)', () => {
+  it('separador ;, BOM, coma decimal y comillas cuando hace falta; se vuelve a leer igual', () => {
+    const out = toCsv(['Nombre', 'Precio', 'Nota'], [['Filtro "Fram"; aceite', 1234.5, null], ['Bujía', 800, 'línea\nnueva']])
+    expect(out.startsWith('\uFEFFNombre;Precio;Nota\r\n')).toBe(true)
+    expect(out).toContain('"Filtro ""Fram""; aceite";1234,5;')
+    expect(parseCsv(out)).toEqual([['Nombre', 'Precio', 'Nota'], ['Filtro "Fram"; aceite', '1234,5', ''], ['Bujía', '800', 'línea\nnueva']])
   })
 })

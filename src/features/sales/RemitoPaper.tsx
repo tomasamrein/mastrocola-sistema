@@ -2,6 +2,7 @@ import { formatCuit } from '@/domain/clients'
 import { formatShortDateTime } from '@/lib/dates'
 import { formatMoney, toCents } from '@/lib/money'
 import type { Business } from '../stock/api'
+import { docFooter } from '../stock/api'
 import { METHOD_LABEL, type SaleDoc } from './api'
 
 const money = (pesos: number) => formatMoney(toCents(pesos))
@@ -9,7 +10,7 @@ const long = (iso: string) => new Date(iso).toLocaleDateString('es-AR', { day: '
 
 export function PaperHead({ biz, kind, number, at }: { biz: Business | undefined; kind: string; number: string; at: string }) {
   const name = biz?.name ?? 'MAS Repuestos'
-  const lines = [[biz?.address, biz?.phone].filter(Boolean).join(' · '), [biz?.cuit ? `CUIT ${biz.cuit}` : '', biz?.tax_condition].filter(Boolean).join(' · ')].filter(Boolean)
+  const lines = [[biz?.address, biz?.phone].filter(Boolean).join(' · '), [biz?.cuit ? `CUIT ${formatCuit(biz.cuit)}` : '', biz?.tax_condition].filter(Boolean).join(' · ')].filter(Boolean)
   return (
     <div className="hd">
       <div className="lg"><div className="mk">{name[0]}</div><div><h3>{name}</h3>{lines.length > 0 && <div className="biz">{lines.map((l, i) => <span key={i}>{i > 0 && <br />}{l}</span>)}</div>}</div></div>
@@ -48,7 +49,7 @@ export function RemitoPaper({ sale, biz }: { sale: SaleDoc; biz: Business | unde
         {onAccount && sale.balance_after !== null && <div><span>Saldo de la cuenta luego de esta venta</span><span><b>{money(sale.balance_after)}</b></span></div>}
       </div>
       <div className="stamp" style={{ color: onAccount ? '#B45309' : '#0B7A4A' }}>{onAccount ? 'A CUENTA CORRIENTE' : `PAGADO · ${METHOD_LABEL[sale.payment_method!].toUpperCase()}`}</div>
-      <p className="fine">Documento interno, sin validez fiscal.</p>
+      <p className="fine">{docFooter(biz)}</p>
     </div>
   )
 }

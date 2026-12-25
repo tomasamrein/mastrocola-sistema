@@ -2,6 +2,7 @@ import { formatCuit } from '@/domain/clients'
 import { formatMoney, toCents } from '@/lib/money'
 import { PaperHead } from '../sales/RemitoPaper'
 import type { Business } from '../stock/api'
+import { docFooter } from '../stock/api'
 import type { StatementDoc } from './api'
 
 const money = (pesos: number) => formatMoney(toCents(pesos))
@@ -41,7 +42,7 @@ export function StatementPaper({ doc, biz }: { doc: StatementDoc; biz: Business 
           <tbody><tr>{tramos.map(([l, v]) => <td key={l} className="r">{money(v)}</td>)}</tr></tbody>
         </table>
       )}
-      <p className="fine">Antigüedad de la deuda calculada pagando primero lo más viejo. Documento interno, sin validez fiscal.</p>
+      <p className="fine">Antigüedad de la deuda calculada pagando primero lo más viejo. {docFooter(biz)}</p>
     </div>
   )
 }

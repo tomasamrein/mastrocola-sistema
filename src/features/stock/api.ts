@@ -158,10 +158,23 @@ export async function getSummary(): Promise<StockSummary> {
   return rows[0] ?? { total: 0, uncounted: 0, out_count: 0, low_count: 0, ok_count: 0, units: 0, value_cost: 0, value_price: 0, catalog_count: 0 }
 }
 
-export interface Business { name: string; owner_name: string | null; address: string | null; phone: string | null; cuit: string | null; tax_condition: string | null }
+export interface BusinessSettings { debt_days?: number; reorder_factor?: number; doc_footer?: string }
+export interface Business {
+  name: string; owner_name: string | null; address: string | null; phone: string | null; email: string | null
+  cuit: string | null; tax_condition: string | null; settings: BusinessSettings
+}
+export const DEFAULT_DOC_FOOTER = 'Documento interno, sin validez fiscal.'
+/** Leyenda al pie de los documentos (se cambia en Ajustes). */
+export const docFooter = (biz: Business | undefined) => biz?.settings?.doc_footer?.trim() || DEFAULT_DOC_FOOTER
+
 export async function getBusiness(): Promise<Business> {
-  const rows = unwrap(await supabase.from('business').select('name,owner_name,address,phone,cuit,tax_condition').limit(1)) as Business[]
-  return rows[0] ?? { name: 'MAS Repuestos', owner_name: null, address: null, phone: null, cuit: null, tax_condition: null }
+  const rows = unwrap(await supabase.from('business').select('name,owner_name,address,phone,email,cuit,tax_condition,settings').limit(1)) as Business[]
+  return rows[0] ?? { name: 'MAS Repuestos', owner_name: null, address: null, phone: null, email: null, cuit: null, tax_condition: null, settings: {} }
+}
+
+export type BusinessInput = Omit<Business, 'settings'> & { debt_days: number; reorder_factor: number; doc_footer: string }
+export async function updateBusiness(data: BusinessInput): Promise<void> {
+  unwrap(await supabase.rpc('update_business', { p_data: data }))
 }
 
 export interface ShelfOverview {

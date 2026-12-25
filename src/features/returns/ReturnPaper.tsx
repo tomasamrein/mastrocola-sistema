@@ -3,6 +3,7 @@ import { formatMoney, toCents } from '@/lib/money'
 import { METHOD_LABEL } from '../sales/api'
 import { PaperHead } from '../sales/RemitoPaper'
 import type { Business } from '../stock/api'
+import { docFooter } from '../stock/api'
 import type { ReturnDoc } from './api'
 
 const money = (pesos: number) => formatMoney(toCents(pesos))
@@ -36,7 +37,7 @@ export function ReturnPaper({ doc, biz }: { doc: ReturnDoc; biz: Business | unde
         {onAccount && doc.balance_after !== null && <div><span>Saldo de la cuenta luego de esta devolución</span><span><b>{money(doc.balance_after)}</b></span></div>}
       </div>
       <div className="stamp" style={{ color: '#2F5BEA' }}>{onAccount ? 'ACREDITADO EN CUENTA CORRIENTE' : `REINTEGRO · ${METHOD_LABEL[doc.refund_method!].toUpperCase()}`}</div>
-      <p className="fine">Los repuestos volvieron al stock. Documento interno, sin validez fiscal.</p>
+      <p className="fine">Los repuestos volvieron al stock. {docFooter(biz)}</p>
     </div>
   )
 }

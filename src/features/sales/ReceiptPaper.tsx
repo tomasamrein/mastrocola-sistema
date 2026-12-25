@@ -1,6 +1,7 @@
 import { formatCuit } from '@/domain/clients'
 import { formatMoney, toCents } from '@/lib/money'
 import type { Business } from '../stock/api'
+import { docFooter } from '../stock/api'
 import { METHOD_LABEL, type PaymentDoc } from './api'
 import { PaperHead } from './RemitoPaper'
 
@@ -30,7 +31,7 @@ export function ReceiptPaper({ pay, biz }: { pay: PaymentDoc; biz: Business | un
       {pay.voided
         ? <div className="stamp" style={{ color: '#B91C1C' }}>ANULADO · {pay.voided.reason}</div>
         : <div className="stamp" style={{ color: '#0B7A4A' }}>PAGO RECIBIDO</div>}
-      <p className="fine">Documento interno, sin validez fiscal.</p>
+      <p className="fine">{docFooter(biz)}</p>
     </div>
   )
 }

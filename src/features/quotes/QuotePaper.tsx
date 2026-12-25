@@ -1,6 +1,7 @@
 import { formatCuit } from '@/domain/clients'
 import { formatMoney, toCents } from '@/lib/money'
 import type { Business } from '../stock/api'
+import { docFooter } from '../stock/api'
 import { PaperHead } from '../sales/RemitoPaper'
 import { QUOTE_STATUS_LABEL, type QuoteDoc } from './api'
 
@@ -38,7 +39,7 @@ export function QuotePaper({ quote, biz }: { quote: QuoteDoc; biz: Business | un
       <div className="stamp" style={{ color: COLOR[quote.status] }}>
         {quote.status === 'converted' ? `CONVERTIDO EN VENTA${quote.sale ? ` · REMITO ${quote.sale.number}` : ''}` : quote.status === 'expired' ? 'VENCIDO' : 'PRESUPUESTO ABIERTO'}
       </div>
-      <p className="fine">Precios sujetos a variación. Documento interno, sin validez fiscal. {QUOTE_STATUS_LABEL[quote.status]}.</p>
+      <p className="fine">Precios sujetos a variación. {docFooter(biz)} {QUOTE_STATUS_LABEL[quote.status]}.</p>
     </div>
   )
 }

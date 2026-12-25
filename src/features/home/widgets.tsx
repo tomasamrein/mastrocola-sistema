@@ -10,6 +10,10 @@ import { ClientPickModal } from '../sales/ClientPickModal'
 import { PaymentModal } from '../sales/PaymentModal'
 import { useQuotesSummary } from '../quotes/hooks'
 import { useDashboardMoney, useSalesSeries } from './hooks'
+import { useQuery } from '@tanstack/react-query'
+import { cashTotals } from '@/domain/cash'
+import { getCashDay } from '../cash/api'
+import { listClients } from '../clients/api'
 
 const n = (v: number) => v.toLocaleString('es-AR')
 const money = (pesos: number) => formatMoney(toCents(pesos), { decimals: 0 })
@@ -46,6 +50,7 @@ function Acciones() {
         <button className="btn primary lg" onClick={() => navigate('/venta')}><Icon name="venta" />Nueva venta <kbd style={{ marginLeft: 4, background: '#ffffff26', borderColor: '#ffffff30', color: '#fff' }}>F2</kbd></button>
         <button className="btn lg" onClick={() => navigate('/stock/ingreso')}><Icon name="truck" />Ingreso de mercadería</button>
         <button className="btn lg" onClick={() => setPicking(true)}><Icon name="cash" />Registrar un pago</button>
+        <button className="btn lg" onClick={() => navigate('/caja')}><Icon name="clip" />Cierre de caja</button>
         <button className="btn lg" onClick={() => navigate('/stock/conteo')}><Icon name="scan" />Contar stock</button>
         <button className="btn lg" onClick={() => navigate('/stock?accion=nuevo')}><Icon name="plus" />Nuevo producto</button>
       </div>
@@ -210,6 +215,35 @@ function QuienDebe() {
   )
 }
 
+function CajaHoy() {
+  const navigate = useNavigate()
+  const { data: c, isLoading } = useQuery({ queryKey: ['cash-day', 'hoy'], queryFn: () => getCashDay(null) })
+  const t = c ? cashTotals(c) : null
+  return <Tile label="Caja del día" value={isLoading || !t ? dash : formatMoney(t.collected, { decimals: 0 })} onClick={() => navigate('/caja')}
+    note={t ? `${formatMoney(t.cash, { decimals: 0 })} efectivo · ${formatMoney(t.transfer, { decimals: 0 })} transf.` : 'efectivo y transferencias'} />
+}
+
+function SinComprar() {
+  const navigate = useNavigate()
+  const { data, isLoading } = useQuery({ queryKey: ['clients-idle'], queryFn: () => listClients('', 'idle', 0, 6) })
+  const rows = data?.rows ?? []
+  return (
+    <Card title="Clientes sin comprar" aside={<button className="btn sm" onClick={() => navigate('/clientes')}>Ver todos</button>}>
+      {isLoading ? <Empty title="Cargando…" /> : rows.length === 0 ? <Empty title="Todos compraron este mes" text="Ningún cliente lleva más de 30 días sin comprar." /> : (
+        <div className="list">
+          {rows.map((c) => (
+            <div key={c.id} className="li click" role="button" tabIndex={0} onClick={() => navigate(`/clientes?id=${c.id}`)} onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/clientes?id=${c.id}`) }}>
+              <span className="av">{c.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</span>
+              <div className="t"><b>{c.name}</b><span>{c.last_purchase_days === null ? 'Todavía no compró' : `Última compra hace ${c.last_purchase_days} días`}</span></div>
+              {c.balance > 0 && <b className="num">{money(c.balance)}</b>}
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  )
+}
+
 function Actividad() {
   const navigate = useNavigate()
   const { data: m, isLoading } = useDashboardMoney()
@@ -281,4 +315,6 @@ export const WIDGET_VIEWS: Record<WidgetId, () => ReactNode> = {
   actividad: () => <Actividad />,
   reponer_lista: () => <ReponerLista />,
   primeros_pasos: () => <PrimerosPasos />,
+  caja_hoy: () => <CajaHoy />,
+  sin_comprar: () => <SinComprar />,
 }

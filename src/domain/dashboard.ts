@@ -5,6 +5,7 @@ export const GRID_COLS = 12
 export type WidgetId =
   | 'acciones' | 'vendido_hoy' | 'ganancia_hoy' | 'por_cobrar' | 'para_reponer' | 'productos' | 'sin_contar' | 'unidades'
   | 'presupuestos' | 'ventas_dia' | 'pendientes' | 'mas_pedido' | 'quien_debe' | 'actividad' | 'reponer_lista' | 'primeros_pasos'
+  | 'caja_hoy' | 'sin_comprar'
 
 export interface WidgetDef {
   id: WidgetId
@@ -33,6 +34,8 @@ export const WIDGETS: readonly WidgetDef[] = [
   { id: 'quien_debe', title: 'Quién te debe', desc: 'Clientes con más saldo y su deuda más vieja', w: 4, h: 6, minW: 3, minH: 3 },
   { id: 'actividad', title: 'Actividad reciente', desc: 'Últimas ventas y pagos', w: 4, h: 6, minW: 3, minH: 3 },
   { id: 'reponer_lista', title: 'Lista para reponer', desc: 'Los productos que faltan, con su proveedor', w: 6, h: 6, minW: 3, minH: 3 },
+  { id: 'caja_hoy', title: 'Caja del día', desc: 'Efectivo y transferencias que entraron hoy', w: 3, h: 3, minW: 2, minH: 3 },
+  { id: 'sin_comprar', title: 'Clientes sin comprar', desc: 'Talleres que no compran hace más de 30 días', w: 4, h: 6, minW: 3, minH: 3 },
   { id: 'primeros_pasos', title: 'Primeros pasos', desc: 'Guía para cargar y contar el depósito', w: 12, h: 5, minW: 4, minH: 3 },
 ]
 

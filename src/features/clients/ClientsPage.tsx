@@ -17,9 +17,10 @@ import { SaleModal } from '../sales/SaleModal'
 import { useClient, useClientAging, useClientLedger, useClientStatements, useClients } from './hooks'
 
 const FILTERS: { key: ClientFilter; label: string }[] = [
-  { key: 'all', label: 'Todos' }, { key: 'debt', label: 'Con deuda' }, { key: 'overdue', label: 'Vencidos' }, { key: 'over', label: 'Excedidos' },
+  { key: 'all', label: 'Todos' }, { key: 'debt', label: 'Con deuda' }, { key: 'overdue', label: 'Vencidos' }, { key: 'over', label: 'Excedidos' }, { key: 'idle', label: 'Sin comprar hace 30 días' },
 ]
 const money = (pesos: number) => formatMoney(toCents(pesos))
+const lastPurchase = (d: number | null) => (d === null ? 'sin compras' : d === 0 ? 'compró hoy' : d === 1 ? 'compró ayer' : `compró hace ${d} días`)
 
 export function ClientsPage() {
   const [params, setParams] = useSearchParams()
@@ -81,7 +82,7 @@ function ClientItem({ c, active, onClick }: { c: ClientRow; active: boolean; onC
   return (
     <div className="li click" role="button" tabIndex={0} aria-pressed={active} style={active ? { background: 'var(--accent-soft)' } : undefined}
       onClick={onClick} onKeyDown={(e) => { if (e.key === 'Enter') onClick() }}>
-      <div className="t"><b>{c.name}</b><span>{c.city ?? 'Sin localidad'}{c.overdue > 0 ? ` · vencido ${money(c.overdue)}` : ''}</span></div>
+      <div className="t"><b>{c.name}</b><span>{c.city ?? 'Sin localidad'}{c.overdue > 0 ? ` · vencido ${money(c.overdue)}` : ''} · {lastPurchase(c.last_purchase_days)}</span></div>
       {c.over_limit && <span className="badge b-out">Pasó el límite</span>}
       <b className="num" style={{ minWidth: 80, textAlign: 'right', color: bal > 0 ? 'var(--ink)' : 'var(--muted)' }}>{bal < 0 ? `a favor ${formatMoney(-bal)}` : formatMoney(bal)}</b>
     </div>

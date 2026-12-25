@@ -4,11 +4,14 @@ import { AppLayout } from '@/app/AppLayout'
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { HomePage } from '@/features/home/HomePage'
+import { CashPage } from '@/features/cash/CashPage'
 import { ClientsPage } from '@/features/clients/ClientsPage'
 import { DepositoPage } from '@/features/deposito/DepositoPage'
-import { PlaceholderPage } from '@/features/home/PlaceholderPage'
+import { DocumentsPage } from '@/features/documents/DocumentsPage'
+import { MetricsPage } from '@/features/metrics/MetricsPage'
 import { QuotesPage } from './features/quotes/QuotesPage'
 import { SalePage } from '@/features/sales/SalePage'
+import { SettingsPage } from '@/features/settings/SettingsPage'
 import { LinkBarcodesPage } from '@/features/stock/LinkBarcodesPage'
 import { ReorderPage } from '@/features/stock/ReorderPage'
 import { CountPage, ReceivePage } from '@/features/stock/ScanPage'
@@ -36,9 +39,10 @@ function Gate() {
         <Route path="deposito" element={<DepositoPage />} />
         <Route path="clientes" element={<ClientsPage />} />
         <Route path="presupuestos" element={<QuotesPage />} />
-        <Route path="documentos" element={<PlaceholderPage icon="documentos" title="Documentos" stage="Etapa 3" text="Remitos, presupuestos y recibos para imprimir o mandar por WhatsApp." />} />
-        <Route path="metricas" element={<PlaceholderPage icon="metricas" title="Métricas" stage="Etapa 3" text="Cuánto vendés, cuánto ganás y qué se mueve." />} />
-        <Route path="ajustes" element={<PlaceholderPage icon="ajustes" title="Ajustes" stage="Etapa 3" text="Datos del negocio, reglas de alertas y copias de seguridad." />} />
+        <Route path="documentos" element={<DocumentsPage />} />
+        <Route path="caja" element={<CashPage />} />
+        <Route path="metricas" element={<MetricsPage />} />
+        <Route path="ajustes" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
