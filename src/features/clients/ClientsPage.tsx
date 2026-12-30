@@ -2,11 +2,14 @@ import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { creditUse, formatCuit, withRunningBalance } from '@/domain/clients'
 import { formatShortDateTime } from '@/lib/dates'
+import { friendlyError } from '@/lib/errors'
 import { formatMoney, toCents } from '@/lib/money'
 import { useDebounced } from '@/lib/useDebounced'
 import { Icon } from '@/ui/icons'
-import type { ClientFilter, ClientRow } from './api'
+import { useToast } from '@/ui/Toast'
+import { restoreClient, type ClientFilter, type ClientRow } from './api'
 import { ClientFormModal } from './ClientForm'
+import { DeleteClientModal } from './DeleteClientModal'
 import { METHOD_LABEL } from '../sales/api'
 import { useClientProducts, useClientSales } from '../sales/hooks'
 import { StatementModal } from './StatementModal'
@@ -14,10 +17,11 @@ import { PaymentModal } from '../sales/PaymentModal'
 import { PaymentViewModal } from '../sales/PaymentViewModal'
 import { ReturnViewModal } from '../returns/ReturnModal'
 import { SaleModal } from '../sales/SaleModal'
-import { useClient, useClientAging, useClientLedger, useClientStatements, useClients } from './hooks'
+import { useClient, useClientAging, useClientLedger, useClientStatements, useClients, useRefreshClients } from './hooks'
 
 const FILTERS: { key: ClientFilter; label: string }[] = [
   { key: 'all', label: 'Todos' }, { key: 'debt', label: 'Con deuda' }, { key: 'overdue', label: 'Vencidos' }, { key: 'over', label: 'Excedidos' }, { key: 'idle', label: 'Sin comprar hace 30 días' },
+  { key: 'archived', label: 'Archivados' },
 ]
 const money = (pesos: number) => formatMoney(toCents(pesos))
 const lastPurchase = (d: number | null) => (d === null ? 'sin compras' : d === 0 ? 'compró hoy' : d === 1 ? 'compró ayer' : `compró hace ${d} días`)
@@ -55,7 +59,8 @@ export function ClientsPage() {
             ))}
           </div>
           {isLoading ? <div className="empty">Cargando…</div>
-            : rows.length === 0 ? <div className="empty"><b>{q || filter !== 'all' ? 'Sin resultados' : 'Todavía no cargaste clientes'}</b>{q || filter !== 'all' ? 'Probá con otro filtro o nombre.' : 'Tocá “Nuevo” para cargar el primer taller.'}</div>
+            : rows.length === 0 ? filter === 'archived' && !q ? <div className="empty"><b>No hay clientes archivados</b>Acá aparecen los clientes que eliminaste y tenían historial.</div>
+            : <div className="empty"><b>{q || filter !== 'all' ? 'Sin resultados' : 'Todavía no cargaste clientes'}</b>{q || filter !== 'all' ? 'Probá con otro filtro o nombre.' : 'Tocá “Nuevo” para cargar el primer taller.'}</div>
             : (
               <div className="list">
                 {rows.map((c) => <ClientItem key={c.id} c={c} active={c.id === selectedId} onClick={() => select(c.id)} />)}
@@ -65,7 +70,7 @@ export function ClientsPage() {
         </div>
 
         <div style={{ flex: '2 1 380px', minWidth: 0 }}>
-          {selectedId && client ? <ClientDetail id={selectedId} onEdit={() => setForm('edit')} /> : (
+          {selectedId && client ? <ClientDetail id={selectedId} onEdit={() => setForm('edit')} onDeleted={() => select(null)} /> : (
             <div className="card"><div className="empty">Elegí un cliente de la lista para ver su cuenta.</div></div>
           )}
         </div>
@@ -93,8 +98,12 @@ type Tab = 'cc' | 'compras' | 'prods' | 'res'
 const TABS: [Tab, string][] = [['cc', 'Cuenta corriente'], ['compras', 'Compras'], ['prods', 'Qué compra'], ['res', 'Resúmenes']]
 const dayMonth = (iso: string) => formatShortDateTime(iso).split(' ')[0]
 
-function ClientDetail({ id, onEdit }: { id: string; onEdit: () => void }) {
+function ClientDetail({ id, onEdit, onDeleted }: { id: string; onEdit: () => void; onDeleted: () => void }) {
   const navigate = useNavigate()
+  const toast = useToast()
+  const refresh = useRefreshClients()
+  const [deleting, setDeleting] = useState(false)
+  const [restoring, setRestoring] = useState(false)
   const [tab, setTab] = useState<Tab>('cc')
   const [paying, setPaying] = useState(false)
   const [viewSale, setViewSale] = useState<string | null>(null)
@@ -120,18 +129,37 @@ function ClientDetail({ id, onEdit }: { id: string; onEdit: () => void }) {
   const open = (kind: string): ((id: string) => void) | null =>
     kind === 'sale' ? setViewSale : kind === 'payment' || kind === 'payment_void' ? setViewPayment : kind === 'return' ? setViewReturn : null
 
+  async function onRestore() {
+    setRestoring(true)
+    try {
+      await restoreClient(id)
+      toast('Cliente restaurado')
+      refresh()
+    } catch (e) {
+      toast(friendlyError(e), 'bad')
+    } finally {
+      setRestoring(false)
+    }
+  }
+
   return (
     <div className="card">
-      <h2>{c.name} {stateBadge}</h2>
+      <h2>{c.name} {!c.active && <span className="badge b-mute">Archivado</span>} {stateBadge}</h2>
       <p className="muted" style={{ marginBottom: 4 }}>
         {[c.city, c.phone, c.cuit ? `CUIT ${formatCuit(c.cuit)}` : null].filter(Boolean).join(' · ') || 'Sin datos de contacto'}
       </p>
       <div className="cl-acts">
         <button className="btn primary" onClick={() => setPaying(true)}><Icon name="cash" />Registrar pago</button>
-        <button className="btn" onClick={() => navigate(`/venta?cliente=${id}`)}><Icon name="venta" />Nueva venta</button>
+        {c.active && <button className="btn" onClick={() => navigate(`/venta?cliente=${id}`)}><Icon name="venta" />Nueva venta</button>}
         <button className="btn" onClick={() => setStatement({})}><Icon name="documentos" />Resumen de cuenta</button>
-        <button className="btn ghost" onClick={onEdit}><Icon name="edit" />Editar</button>
+        {c.active ? (
+          <>
+            <button className="btn ghost" onClick={onEdit}><Icon name="edit" />Editar</button>
+            <button className="btn danger" onClick={() => setDeleting(true)}>Eliminar</button>
+          </>
+        ) : <button className="btn" onClick={() => void onRestore()} disabled={restoring}>{restoring ? 'Restaurando…' : 'Restaurar cliente'}</button>}
       </div>
+      {!c.active && <div className="callout warn" style={{ marginTop: 14 }}><Icon name="alert" /><div>Este cliente está archivado: no aparece en la lista y su deuda no suma en Inicio ni en Métricas. Su historial se conserva. Para volver a venderle, restauralo.</div></div>}
 
       <div className="kv">
         <div><small>Saldo a pagar</small><b className="num" style={balance > 0 ? undefined : { color: 'var(--good)' }}>{balance < 0 ? `a favor ${formatMoney(-balance)}` : balance > 0 ? formatMoney(balance) : 'Al día'}</b></div>
@@ -216,6 +244,7 @@ function ClientDetail({ id, onEdit }: { id: string; onEdit: () => void }) {
       {viewPayment && <PaymentViewModal id={viewPayment} onClose={() => setViewPayment(null)} />}
       {statement && <StatementModal clientId={id} savedId={statement.saved} onClose={() => setStatement(null)} />}
       {viewReturn && <ReturnViewModal id={viewReturn} onClose={() => setViewReturn(null)} />}
+      {deleting && <DeleteClientModal client={c} balance={balance} onClose={() => setDeleting(false)} onDone={onDeleted} />}
     </div>
   )
 }
