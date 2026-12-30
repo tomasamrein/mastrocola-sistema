@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase'
 
-export type ClientFilter = 'all' | 'debt' | 'overdue' | 'over' | 'idle'
+export type ClientFilter = 'all' | 'debt' | 'overdue' | 'over' | 'idle' | 'archived'
 
 export interface ClientRow {
   id: string
@@ -78,6 +78,13 @@ export async function getClientAging(id: string): Promise<Aging> {
 export async function saveClient(id: string | null, d: Partial<ClientInput> & { active?: boolean }): Promise<Client> {
   return unwrap(await supabase.rpc('upsert_client', { p_id: id, p_data: d })) as Client
 }
+
+/** Sin historial se borra; con historial se archiva. Si tiene saldo, la base pide `allowBalance`. */
+export async function deleteClient(id: string, allowBalance: boolean): Promise<{ result: 'deleted' | 'archived' }> {
+  return unwrap(await supabase.rpc('delete_client', { p_id: id, p_allow_balance: allowBalance })) as { result: 'deleted' | 'archived' }
+}
+
+export const restoreClient = (id: string) => saveClient(id, { active: true })
 
 export interface StatementDoc {
   id?: string

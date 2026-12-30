@@ -3,7 +3,7 @@
 -- (El FIFO con pagos se prueba cuando existan los pagos, en la etapa de cobranzas.)
 do $$
 declare
-  v_uid uuid; v_a jsonb; v_b jsonb; v_c jsonb; v_id_a uuid; v_id_b uuid; v_id_c uuid; r record; v_n int; v_prod uuid;
+  v_uid uuid; v_a jsonb; v_b jsonb; v_c jsonb; v_id_a uuid; v_id_b uuid; v_id_c uuid; r record; v_n int; v_prod uuid; v_id uuid; v_d jsonb; v_msg text; v_hint text;
 begin
   select id into v_uid from auth.users limit 1;
   perform set_config('request.jwt.claim.sub', v_uid::text, true);
@@ -71,6 +71,61 @@ begin
   -- Archivar: sale de la lista
   perform upsert_client(v_id_c, jsonb_build_object('active', false));
   select count(*) into v_n from list_clients('zqxcli', 'all'); assert v_n = 2, 'el archivado no aparece';
+
+  select count(*) into v_n from list_clients('zqxcli', 'archived'); assert v_n = 1, 'aparece en Archivados';
+  assert (select active from list_clients('zqxcli', 'archived')) = false, 'figura como archivado';
+  assert exists (select 1 from audit_log where action = 'client_archive' and record_id = v_id_c::text), 'archivar queda auditado';
+
+  -- El nombre de un archivado: el aviso dice dónde está
+  begin perform upsert_client(null, jsonb_build_object('name', 'ZQXCLI taller tres')); raise exception 'NO_FALLO_ARCHIVADO';
+  exception when others then assert sqlerrm like 'Ya hay un cliente archivado con ese nombre%', 'nombre archivado: ' || sqlerrm; end;
+
+  -- Restaurar: vuelve a la lista
+  perform upsert_client(v_id_c, jsonb_build_object('active', true));
+  select count(*) into v_n from list_clients('zqxcli', 'all'); assert v_n = 3, 'el restaurado vuelve';
+  assert exists (select 1 from audit_log where action = 'client_restore' and record_id = v_id_c::text), 'restaurar queda auditado';
+
+  -- Eliminar sin historial: se borra, queda auditado con el nombre y el nombre se puede volver a usar
+  v_d := delete_client(v_id_c);
+  assert v_d->>'result' = 'deleted', 'sin historial se borra';
+  assert not exists (select 1 from clients where id = v_id_c), 'ya no existe';
+  assert (select subject from list_audit('clients', 500) where action = 'client_delete' and record_id = v_id_c::text) = 'zqxcli Taller Tres', 'el historial muestra el nombre';
+  perform upsert_client(null, jsonb_build_object('name', 'zqxcli Taller Tres'));
+
+  -- Con saldo hay que confirmarlo, y sin confirmar no cambia nada
+  begin
+    perform delete_client(v_id_a); raise exception 'NO_FALLO_SALDO';
+  exception when others then
+    get stacked diagnostics v_msg = message_text, v_hint = pg_exception_hint;
+    assert v_hint = 'client_has_balance', 'saldo sin confirmar: ' || v_msg;
+  end;
+  assert (select active from clients where id = v_id_a), 'sigue activo';
+
+  -- Con ventas y deuda: se archiva, la cuenta queda igual y deja de sumar en lo que te deben
+  v_d := delete_client(v_id_a, true);
+  assert v_d->>'result' = 'archived', 'con historial se archiva';
+  assert (select balance from client_balance where client_id = v_id_a) = 11000, 'la deuda se conserva';
+  assert (select count(*) from sales where client_id = v_id_a) = 1, 'la venta se conserva';
+  assert (select count(*) from list_clients('taller uno', 'all')) = 0, 'no está en la lista';
+  assert (select balance from list_clients('taller uno', 'archived')) = 11000, 'en Archivados se ve lo que debe';
+  begin perform create_sale(gen_random_uuid(), v_id_a, 'cuenta', null, 0, jsonb_build_array(jsonb_build_object('product_id', v_prod, 'qty', 1)), true); raise exception 'NO_FALLO_VENTA';
+  exception when others then assert sqlerrm = 'El cliente está archivado', 'venta a archivado: ' || sqlerrm; end;
+  perform register_payment(gen_random_uuid(), v_id_a, 11000, 'efectivo');
+  assert (select balance from client_balance where client_id = v_id_a) = 0, 'a un archivado se le puede cobrar';
+  assert delete_client(v_id_a)->>'result' = 'archived', 'eliminar dos veces no rompe';
+  select count(*) into v_n from audit_log where action = 'client_archive' and record_id = v_id_a::text; assert v_n = 1, 'se audita una sola vez';
+
+  -- Solo saldo inicial (B): es parte del libro, se archiva
+  assert delete_client(v_id_b, true)->>'result' = 'archived', 'con saldo inicial se archiva';
+
+  -- Solo un presupuesto, sin saldo: también es historial
+  v_id := (upsert_client(null, jsonb_build_object('name', 'zqxcli Taller Cuatro'))->>'id')::uuid;
+  perform create_quote(gen_random_uuid(), v_id, 0, jsonb_build_array(jsonb_build_object('product_id', v_prod, 'qty', 1)));
+  assert delete_client(v_id)->>'result' = 'archived', 'con presupuesto se archiva';
+
+  begin perform delete_client(gen_random_uuid()); raise exception 'NO_FALLO_INEXISTENTE';
+  exception when others then assert sqlerrm = 'El cliente no existe', 'inexistente: ' || sqlerrm; end;
+  assert not has_function_privilege('anon', 'delete_client(uuid, boolean)', 'execute'), 'sin sesión no se puede eliminar';
 
   raise exception 'TESTS_OK clientes';
 end $$;

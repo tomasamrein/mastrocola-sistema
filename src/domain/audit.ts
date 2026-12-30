@@ -54,6 +54,12 @@ export function describeAudit(r: AuditRow): { title: string; detail: string } {
       return { title: `Límite de crédito · ${who}`, detail: change('', b.credit_limit, a.credit_limit, (v) => (Number(v) === 0 ? 'sin límite' : money(v))).trim() }
     case 'opening_balance_change':
       return { title: `Saldo inicial · ${who}`, detail: change('', b.opening_balance, a.opening_balance, money).trim() }
+    case 'client_delete':
+      return { title: `Cliente eliminado · ${who}`, detail: 'no tenía historial' }
+    case 'client_archive':
+      return { title: `Cliente archivado · ${who}`, detail: '' }
+    case 'client_restore':
+      return { title: `Cliente restaurado · ${who}`, detail: '' }
     case 'sale_over_limit':
       return { title: `Venta por encima del límite · ${who}`, detail: `límite ${money(a.limit)} · saldo luego de la venta ${money(a.balance_after)}` }
     case 'return_created':

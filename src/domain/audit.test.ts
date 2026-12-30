@@ -33,6 +33,11 @@ describe('historial de cambios', () => {
     expect(describeAudit(row('category_assign', null, { name: 'Frenos', products: 3 }, 'Frenos'))).toEqual({ title: 'Rubro Frenos', detail: '3 productos' })
     expect(describeAudit(row('category_delete', { name: 'Varios', products: 0 }, null)).detail).toBe('')
   })
+  it('clientes: eliminar, archivar y restaurar', () => {
+    expect(describeAudit(row('client_delete', { name: 'Taller Juan' }, null, 'Taller Juan'))).toEqual({ title: 'Cliente eliminado · Taller Juan', detail: 'no tenía historial' })
+    expect(describeAudit(row('client_archive', { active: true }, { active: false }, 'Taller Juan')).title).toBe('Cliente archivado · Taller Juan')
+    expect(describeAudit(row('client_restore', { active: false }, { active: true }, 'Taller Juan')).title).toBe('Cliente restaurado · Taller Juan')
+  })
   it('acción desconocida no rompe', () => {
     expect(describeAudit(row('otra_cosa', null, null, null)).title).toBe('otra_cosa')
   })
